@@ -38,7 +38,7 @@ export interface SheetDownloadResult {
 
 /**
  * The support-portal work package behind a revision's review (GET .../support-ticket).
- * `approvalReady` is the backend's verdict — it compares the status against the one configured
+ * `approvalReady` and `rejectionReady` are the backend's verdicts — it compares the status against the ones configured
  * as the go-ahead, so the status name never has to be known here.
  */
 export interface SupportTicket {
@@ -47,6 +47,7 @@ export interface SupportTicket {
   url: string | null;
   status: string | null;
   approvalReady: boolean;
+  rejectionReady: boolean;
   error: string | null;
 }
 

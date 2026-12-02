@@ -16,6 +16,7 @@ import com.evolveum.midpoint.integration.catalog.object.GraviteeApplication;
 import com.evolveum.midpoint.integration.catalog.object.GraviteeSubscription;
 import com.evolveum.midpoint.integration.catalog.repository.GraviteeApiKeyRepository;
 import com.evolveum.midpoint.integration.catalog.repository.GraviteeApplicationRepository;
+import com.evolveum.midpoint.integration.catalog.security.CatalogClaims;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -43,18 +44,27 @@ public class ApiKeyService {
 
     private static final int HINT_LENGTH = 4;
 
+    static final String METADATA_USERNAME = "username";
+    static final String METADATA_EMAIL = "email";
+    static final String METADATA_CATEGORY = "category";
+    static final String CATEGORY_INTERNAL = "internal";
+    static final String CATEGORY_EXTERNAL = "external";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(ApiKeyService.class);
 
     private final GraviteeApplicationRepository graviteeApplicationRepository;
     private final GraviteeApiKeyRepository graviteeApiKeyRepository;
     private final GraviteeClient gravitee;
     private final GraviteeProperties properties;
+    private final CatalogClaims claims;
 
-    public ApiKeyService(GraviteeApplicationRepository graviteeApplicationRepository, GraviteeApiKeyRepository graviteeApiKeyRepository, GraviteeClient gravitee, GraviteeProperties properties) {
+    public ApiKeyService(GraviteeApplicationRepository graviteeApplicationRepository, GraviteeApiKeyRepository graviteeApiKeyRepository,
+            GraviteeClient gravitee, GraviteeProperties properties, CatalogClaims claims) {
         this.graviteeApplicationRepository = graviteeApplicationRepository;
         this.graviteeApiKeyRepository = graviteeApiKeyRepository;
         this.gravitee = gravitee;
         this.properties = properties;
+        this.claims = claims;
     }
 
     /**
@@ -100,7 +110,7 @@ public class ApiKeyService {
                     }
                 }
             } catch (IOException e) {
-                LOGGER.warn("Could not read the keys of application {}; listing them as recorded.", application.getName(), e);
+                LOGGER.warn("Could not read the keys of application {}; listing them as recorded.", application.getId(), e);
                 continue;
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -135,7 +145,7 @@ public class ApiKeyService {
      */
     @Transactional
     public CreatedApiKeyDto create(OidcUser user, CreateApiKeyRequestDto request) {
-        LOGGER.info("createApiKey user={}", user.getName());
+        LOGGER.info("createApiKey");
         checkRequiredConfiguration();
         String name = request.name() == null ? "" : request.name().trim();
         if (name.isEmpty()) {
@@ -149,6 +159,7 @@ public class ApiKeyService {
             // One application per key: Gravitee refuses a second live subscription of the same
             // application to the same plan, so a shared per-user application would allow one key.
             String applicationId = gravitee.createApplication(username, name);
+            addOwnerMetadata(applicationId, user);
 
             GraviteeApplication application = new GraviteeApplication();
             application.setId(UUID.fromString(applicationId));
@@ -196,13 +207,31 @@ public class ApiKeyService {
     }
 
     /**
+     * Tags the application with who owns it and whether they are internal (members of
+     * gravitee.internalOrganization) or external (anyone else, including users without an
+     * organization), so keys can be counted per category in Gravitee. Done before any subscription
+     * exists: a failure here aborts the creation before a key is minted.
+     */
+    private void addOwnerMetadata(String applicationId, OidcUser user) throws IOException, InterruptedException {
+        gravitee.addApplicationMetadata(applicationId, METADATA_USERNAME, user.getName(), "STRING");
+        String email = user.getEmail();
+        // STRING, not MAIL: Gravitee answers a MAIL value it cannot validate with a 500, which would
+        // block the key over an informational field.
+        if (email != null && !email.isBlank()) {
+            gravitee.addApplicationMetadata(applicationId, METADATA_EMAIL, email, "STRING");
+        }
+        String category = claims.belongsTo(user, properties.internalOrganization()) ? CATEGORY_INTERNAL : CATEGORY_EXTERNAL;
+        gravitee.addApplicationMetadata(applicationId, METADATA_CATEGORY, category, "STRING");
+    }
+
+    /**
      * Replaces one of the caller's working keys with a new key on the same subscription and returns
      * its value, the only time it is available. The old key keeps working for Gravitee's grace
      * period and stays listed as replaced; the new one ends when the subscription does.
      */
     @Transactional
     public CreatedApiKeyDto renew(OidcUser user, String id) {
-        LOGGER.info("renewApiKey id={} user={}", id, user.getName());
+        LOGGER.info("renewApiKey id={}", id);
         checkRequiredConfiguration();
         // Locked: a second rotation of the same key (double click, second tab) waits here and is then
         // refused, instead of renewing again and recording the first new key without its grace end.
@@ -260,7 +289,7 @@ public class ApiKeyService {
      */
     @Transactional
     public void revoke(OidcUser user, String id) {
-        LOGGER.info("revokeApiKey id={} user={}", id, user.getName());
+        LOGGER.info("revokeApiKey id={}", id);
         checkRequiredConfiguration();
         // Locked like renew: a revoke racing a rotation could close the subscription without
         // seeing the new key, leaving it listed as working.

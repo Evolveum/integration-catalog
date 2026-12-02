@@ -60,30 +60,32 @@ public class SupportTicketService {
         }
 
         if (!properties.isEnabled()) {
-            return new SupportTicketDto(false, null, null, null, true, null);
+            return new SupportTicketDto(false, null, null, null, true, true, null);
         }
 
         Integer ticketId = method.getSupportTicketId();
         if (ticketId == null) {
-            return new SupportTicketDto(true, null, null, null, true, null);
+            return new SupportTicketDto(true, null, null, null, true, true, null);
         }
 
         String url = properties.workPackageUrl(ticketId);
         try {
             Optional<OpenProjectClient.WorkPackageStatus> status = openProjectClient.readStatus(ticketId);
             if (status.isEmpty() || status.get().closed() == null) {
-                return new SupportTicketDto(true, ticketId, url, null, false,
+                return new SupportTicketDto(true, ticketId, url, null, false, false,
                         "Work package #" + ticketId + " no longer exists in the support portal.");
             }
-            return new SupportTicketDto(true, ticketId, url, status.get().name(), status.get().closed(), null);
+            String name = status.get().name();
+            return new SupportTicketDto(true, ticketId, url, name,
+                    properties.isApprovalReady(name), properties.isRejectionReady(name), null);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return new SupportTicketDto(true, ticketId, url, null, false,
+            return new SupportTicketDto(true, ticketId, url, null, false, false,
                     "Interrupted while reading the support portal.");
         } catch (Exception e) {
             log.warn("Could not read support work package {} for {}/{}: {}",
                     ticketId, methodId, revision, e.getMessage());
-            return new SupportTicketDto(true, ticketId, url, null, false,
+            return new SupportTicketDto(true, ticketId, url, null, false, false,
                     "The support portal could not be reached.");
         }
     }
