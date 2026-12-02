@@ -29,7 +29,14 @@ public record OpenProjectProperties(
         Boolean enabled,
 
         /** How long one portal call may take; the submission fails fast rather than hang on it. */
-        Duration timeout
+        Duration timeout,
+
+        /**
+         * Names of the work package statuses that unlock an approval/rejection (allow-list, case-insensitive).
+         * Any other status, including one the portal adds later, keeps the approval blocked.
+         */
+        List<String> approvalReadyStatuses,
+        List<String> rejectionReadyStatuses
 ) {
 
     public record CustomField(
@@ -44,6 +51,8 @@ public record OpenProjectProperties(
                 .filter(watcher -> watcher != null && !watcher.isBlank())
                 .map(String::trim)
                 .toList();
+        approvalReadyStatuses = cleaned(approvalReadyStatuses);
+        rejectionReadyStatuses = cleaned(rejectionReadyStatuses);
         enabled = enabled == null || enabled;
         Objects.requireNonNull(timeout, "openproject.timeout must be set");
     }
@@ -65,6 +74,31 @@ public record OpenProjectProperties(
 
     public String basicUrl() {
         return stripTrailingSlash(url);
+    }
+
+    /** Whether a status name is one of the configured statuses that unlock an approval. */
+    public boolean isApprovalReady(String statusName) {
+        return matches(approvalReadyStatuses, statusName);
+    }
+
+    /** Whether a status name is one of the configured statuses that unlock a rejection. */
+    public boolean isRejectionReady(String statusName) {
+        return matches(rejectionReadyStatuses, statusName);
+    }
+
+    private static boolean matches(List<String> statuses, String statusName) {
+        if (statusName == null) {
+            return false;
+        }
+        String wanted = statusName.trim();
+        return statuses.stream().anyMatch(status -> status.equalsIgnoreCase(wanted));
+    }
+
+    private static List<String> cleaned(List<String> values) {
+        return values == null ? List.of() : values.stream()
+                .filter(value -> value != null && !value.isBlank())
+                .map(String::trim)
+                .toList();
     }
 
     private static String stripTrailingSlash(String value) {
