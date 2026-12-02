@@ -112,12 +112,12 @@ class SupportTicketHandlersTest {
     }
 
     private static OpenProjectProperties configuredPortal() {
-        return new OpenProjectProperties("http://portal", "key", "project", 1, List.of(), false, List.of(), null, Duration.ofSeconds(15));
+        return new OpenProjectProperties("http://portal", "key", "project", 1, List.of(), false, List.of(), null, Duration.ofSeconds(15), List.of(), List.of());
     }
 
     /** No URL is how a deployment says it has no support portal. */
     private static OpenProjectProperties noPortal() {
-        return new OpenProjectProperties(null, null, null, 1, List.of(), false, List.of(), null, Duration.ofSeconds(15));
+        return new OpenProjectProperties(null, null, null, 1, List.of(), false, List.of(), null, Duration.ofSeconds(15), List.of(), List.of());
     }
 
     private IntegrationMethod method(Integer workPackageId) {

@@ -27,8 +27,8 @@ import { ApplicationService, ConnectorWithoutDownload, SupportTicket } from '../
  * package (submitted before the portal integration, or while the portal was down) has nothing
  * to wait for and goes straight to the confirmable step.
  *
- * Rejection is deliberately not gated: it skips step 0, Refresh advances it as before, and the
- * ticket is shown only so the reviewer can follow the link to write the reason there.
+ * Rejection skips step 0 and is gated the same way, by the ticket status only (it does not check
+ * whether a reason was written); the ticket link lets the reviewer write the reason there.
  */
 @Component({
   selector: 'app-approval-confirm-modal',
@@ -84,17 +84,12 @@ export class ApprovalConfirmModal implements OnInit {
   /**
    * Advances the flow. On step 0 the template only wires this to Continue once no connector is
    * missing its build information, so there is nothing left to check and it moves straight on. On
-   * step 1 it re-reads the work package, and for an approval that is the whole gate — the modal
-   * only advances once the portal reports the awaited status. A rejection advances regardless,
-   * keeping its original behaviour.
+   * step 1 it re-reads the work package, which is the whole gate for both approval and rejection —
+   * the modal only advances once the portal reports a status the backend accepts for that action.
    */
   protected refresh(): void {
     if (this.step() === 0) {
       this.enterTicketStep();
-      return;
-    }
-    if (this.mode === 'reject') {
-      this.step.set(2);
       return;
     }
     this.loadTicket();
@@ -115,8 +110,8 @@ export class ApprovalConfirmModal implements OnInit {
         this.loading.set(false);
         this.ticket.set(ticket);
         this.lookupError.set(ticket.error ?? '');
-        // Only the approval is gated; a rejection keeps its manual two-step flow.
-        if (this.mode === 'approve' && ticket.approvalReady) {
+        // Both actions wait for the status the backend (application.properties) names as the go-ahead.
+        if (this.mode === 'approve' ? ticket.approvalReady : ticket.rejectionReady) {
           this.step.set(2);
         }
       },

@@ -125,8 +125,12 @@
                 <div>Finish the review of ticket <strong data-testid="approval-ticket-id">#{{ ticketId() }}</strong> in the support portal before approving.</div>
               }
             } @else {
-              <strong>Reason not added yet</strong>
-              <div>Add reason to ticket <strong data-testid="approval-ticket-id">#{{ ticketId() }}</strong> in the support portal. It'll show here once saved.</div>
+              <strong>Support ticket not ready</strong>
+              @if (ticketStatus()) {
+                <div>Ticket <strong data-testid="approval-ticket-id">#{{ ticketId() }}</strong> is <strong>{{ ticketStatus() }}</strong>. Rejection unlocks once the ticket reaches the required status in the support portal.</div>
+              } @else {
+                <div>Update ticket <strong data-testid="approval-ticket-id">#{{ ticketId() }}</strong> in the support portal before rejecting.</div>
+              }
             }
             @if (ticketUrl(); as url) {
               <a class="approval-ticket-link d-inline-flex align-items-center gap-2 mt-2" [href]="url" target="_blank" rel="noopener">
@@ -153,8 +157,13 @@
                 <div>This version has no support ticket, so there is nothing to resolve before approving.</div>
               }
             } @else {
-              <strong>Reason added - ticket #{{ ticketId() }}</strong>
-              <div>The maintainer will see this in ticket #{{ ticketId() }} and can fix the issues before resubmitting.</div>
+              @if (ticketId()) {
+                <strong data-testid="approval-ticket-ready">Support ticket ready</strong>
+                <div>Ticket #{{ ticketId() }} is {{ ticketStatus() }}. The maintainer will see the reason in it and can fix the issues before resubmitting.</div>
+              } @else {
+                <strong data-testid="approval-no-ticket">No support ticket</strong>
+                <div>This version has no support ticket, so there is nothing to wait for before rejecting.</div>
+              }
             }
           </div>
           <button type="button" class="btn p-0 approval-notice-close" (click)="dismissSuccess()" aria-label="Dismiss">
