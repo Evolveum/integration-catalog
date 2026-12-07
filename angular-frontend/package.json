@@ -1,6 +1,6 @@
 {
   "name": "ic-frontend-ngmodule",
-  "version": "1.0.4",
+  "version": "1.0.5-SNAPSHOT",
   "license": "EUPL-1.2",
   "scripts": {
     "ng": "ng",
