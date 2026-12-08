@@ -26,7 +26,7 @@ import java.util.Map;
 /**
  * The body of every error response Spring Boot's error page writes ({@code /error}): timestamp,
  * status, error, path and a message fit for a user. The exception class, stack trace and binding
- * errors are left out whatever {@code server.error.*} says. A 5xx only gives the trace id; a 4xx
+ * errors are left out whatever {@code spring.web.error.*} says. A 5xx only gives the trace id; a 4xx
  * gives the text the catalog wrote for it ({@link ClientErrors}), or the status name.
  */
 @Component

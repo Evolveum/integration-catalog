@@ -104,3 +104,9 @@ gravitee-local.properties
 it-db.local.properties
 /config/signing/integration-catalog.crt
 /config/signing/integration-catalog.p12
+/jenkins-gui-tests/docs/integration-catalog-gui-tests.adoc
+/jenkins-gui-tests/jobdsl/integration_catalog_gui_tests.groovy
+/jenkins-gui-tests/pipelines/integration-catalog-gui-test-pipeline
+/jenkins-gui-tests/vars/getIntegrationCatalogGuiTestPodTemplate.groovy
+/jenkins-gui-tests/groovy.txt
+/jenkins-gui-tests/jenkins-output.txt

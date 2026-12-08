@@ -50,13 +50,12 @@ These must be running:
 - the backend, with the support portal (OpenProject) on or off
 
 With the portal on, a superuser can approve only after the review ticket is closed in OpenProject.
-The tests close it through OpenProject's REST API, so they need an API key in the environment
-(not as a `-D` option, which Surefire would copy into its reports):
-
-```
-set GUI_OPENPROJECT_API_KEY=<key>                         (cmd)
-$env:GUI_OPENPROJECT_API_KEY = "<key>"                    (PowerShell)
-```
+The tests close it through OpenProject's REST API with the key `openproject.api-key` from
+`application.properties`, which Maven hands them as the environment variable
+`GUI_OPENPROJECT_API_KEY` (not a `-D` option, which Surefire would copy into its reports). The
+local OpenProject is seeded with that key, so nothing has to be set; a plain `test` from the Maven
+window in IDEA works. A JUnit run from the editor's gutter bypasses Maven: put the variable into
+that run configuration's environment variables for the tests that approve.
 
 `ApiKeyFlowTest` needs Gravitee (`docker/gravitee`) and the backend started with the
 `-Dgravitee.*` options that `docker/gravitee/seed.sh` prints. The script also makes Gravitee allow
@@ -86,7 +85,8 @@ runs do neither.
 | `-Dgui.readOnly.username` | `u2` | a read-only user |
 | `-Dgui.<user>.password` | the username | e.g. `-Dgui.contributor.password=secret` |
 | `-Dgui.openproject.url` | `http://localhost:8090` | the support portal, when it is on |
-| `-Dgui.headless=false` | `true` | show the browser when debugging a failure |
+| `-Dgui.headless` | `gui.headless` in `gui.properties` | `true` runs the browser without a window |
+| `-Dgui.slowMo` | `gui.slowMo` in `gui.properties` | milliseconds to pause after every browser action, `0` for none |
 | `-Dgui.timeoutMs` | `20000` | how long an action or a check waits; raise it for a slow environment |
 | `-Dtest=AdminFlowTest` | all | run one class |
 
