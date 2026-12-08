@@ -85,8 +85,8 @@ runs do neither.
 | `-Dgui.readOnly.username` | `u2` | a read-only user |
 | `-Dgui.<user>.password` | the username | e.g. `-Dgui.contributor.password=secret` |
 | `-Dgui.openproject.url` | `http://localhost:8090` | the support portal, when it is on |
-| `-Dgui.headless` | `gui.headless` in `gui.properties` | `true` runs the browser without a window |
-| `-Dgui.slowMo` | `gui.slowMo` in `gui.properties` | milliseconds to pause after every browser action, `0` for none |
+| `-Dgui.headless` | `true` (`gui-tests.properties`) | `true` runs the browser without a window |
+| `-Dgui.slowMo` | `0` (`gui-tests.properties`) | milliseconds to pause after every browser action, `0` for none |
 | `-Dgui.timeoutMs` | `20000` | how long an action or a check waits; raise it for a slow environment |
 | `-Dtest=AdminFlowTest` | all | run one class |
 

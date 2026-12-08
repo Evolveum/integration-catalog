@@ -110,3 +110,13 @@ it-db.local.properties
 /jenkins-gui-tests/vars/getIntegrationCatalogGuiTestPodTemplate.groovy
 /jenkins-gui-tests/groovy.txt
 /jenkins-gui-tests/jenkins-output.txt
+/keycloak_for_auth/import/integration-catalog-realm.json
+/keycloak_for_auth/keycloak/Dockerfile
+/keycloak_for_auth/keycloak/init.sh
+/keycloak_for_auth/.env
+/keycloak_for_auth/docker-compose.yml
+/keycloak_for_auth/README.md
+/docker/gravitee/docker-compose.yaml
+/docker/gravitee/README.md
+/docker/gravitee/seed.sh
+/local_db/docker-compose.yml

@@ -51,7 +51,7 @@
 	<build>
 		<plugins>
 			<!-- The local OpenProject and the compose.yml stack's are both seeded with the key
-			     application.properties carries, so nothing has to be set by hand. gui.properties
+			     application.properties carries, so nothing has to be set by hand. gui-tests.properties
 			     holds the tests' own settings. -->
 			<plugin>
 				<groupId>org.codehaus.mojo</groupId>
@@ -66,7 +66,7 @@
 						<configuration>
 							<files>
 								<file>${project.basedir}/../src/main/resources/application.properties</file>
-								<file>${project.basedir}/gui.properties</file>
+								<file>${project.basedir}/gui-tests.properties</file>
 							</files>
 						</configuration>
 					</execution>
@@ -84,7 +84,7 @@
 					<environmentVariables>
 						<GUI_OPENPROJECT_API_KEY>${openproject.api-key}</GUI_OPENPROJECT_API_KEY>
 					</environmentVariables>
-					<!-- From gui.properties; a -D on the command line overrides them. -->
+					<!-- From gui-tests.properties; a -D on the command line overrides them. -->
 					<!--suppress UnresolvedMavenProperty -->
 					<systemPropertyVariables>
 						<gui.headless>${gui.headless}</gui.headless>
