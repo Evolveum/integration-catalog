@@ -811,6 +811,48 @@ INSERT INTO connector_tag (name, display_name) VALUES ('supp_tier_enterprise', '
 $aa$);
 -- end of region
 
+-- region change 30: midPoint version range of a connector version
+-- An integration method stays compatible across midPoint versions, a connector version may not: a new
+-- build often supports only the newest midPoint. Same meaning as on integration_method: ids into
+-- midpoint_version (released in id order), both bounds inclusive, NULL = no limit on that side.
+-- Deleting a midPoint version must not delete connector versions, hence SET NULL, not CASCADE.
+-- Existing versions take the range of the integration methods that use their connector: the widest
+-- one over the ACTIVE methods, or over all of them when none is ACTIVE. Versions of a connector no
+-- method uses stay without a range.
+call apply_change(30, $aa$
+ALTER TABLE connector_version
+    ADD COLUMN midpoint_minVersion integer,
+    ADD COLUMN midpoint_maxVersion integer;
+
+ALTER TABLE ONLY connector_version
+    ADD CONSTRAINT fk_cver_mid_min_version FOREIGN KEY (midpoint_minVersion) REFERENCES midpoint_version(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE ONLY connector_version
+    ADD CONSTRAINT fk_cver_mid_max_version FOREIGN KEY (midpoint_maxVersion) REFERENCES midpoint_version(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+
+WITH links AS (
+    SELECT imc.connector_id,
+           im.midpoint_minVersion AS min_id,
+           im.midpoint_maxVersion AS max_id,
+           im.lifecycle_state = 'ACTIVE' AS active
+    FROM integration_method_connector imc
+    JOIN integration_method im ON im.id = imc.integ_method_id AND im.revision = imc.integ_method_revision
+), counted AS (
+    SELECT l.* FROM links l
+    WHERE l.active OR NOT EXISTS (SELECT 1 FROM links a WHERE a.connector_id = l.connector_id AND a.active)
+), ranges AS (
+    SELECT connector_id,
+           CASE WHEN bool_or(min_id IS NULL) THEN NULL ELSE min(min_id) END AS min_id,
+           CASE WHEN bool_or(max_id IS NULL) THEN NULL ELSE max(max_id) END AS max_id
+    FROM counted
+    GROUP BY connector_id
+)
+UPDATE connector_version cv
+SET midpoint_minVersion = r.min_id, midpoint_maxVersion = r.max_id
+FROM ranges r
+WHERE cv.connector_id = r.connector_id;
+$aa$);
+-- end of region
+
 -- Append new apply_change sections above this line. For every new change N (3 and higher):
 --   1. add a "-- region change N: <name>" section here containing
 --        call apply_change(N, $aa$

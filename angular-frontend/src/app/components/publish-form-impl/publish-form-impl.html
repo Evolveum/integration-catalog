@@ -486,7 +486,7 @@
             </div>
             <div>
               <label class="form-label form-label-upload">To version</label>
-              <select class="form-select compat-version-select"
+              <select data-testid="publish-compat-midpoint-to" class="form-select compat-version-select"
                       [ngModel]="midpointMaxVersionId()"
                       (ngModelChange)="midpointMaxVersionId.set($event)">
                 <option [ngValue]="null">Select version</option>
@@ -498,6 +498,8 @@
           </div>
           @if (isMidpointVersionRangeInvalid()) {
             <div class="field-error">Invalid range. "To version" cannot be lower than "From version".</div>
+          } @else if (isExistingConnectorOutsideMidpointRange) {
+            <div class="field-error" data-testid="publish-midpoint-connector-mismatch">No version of the connector {{ selectedCatalogConnector?.displayName }} works with these midPoint versions. Choose a range it supports, or another connector.</div>
           } @else {
             <div class="form-text">Only include versions you have actively tested. Untested versions can be added later.</div>
           }

@@ -24,6 +24,7 @@ import { COMMIT_HELP_STEPS, COMMIT_HELP_TITLE } from '../download-info-modal/com
 import { LinksService } from '../../services/links.service';
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownEditor } from '../markdown-editor/markdown-editor';
+import { connectorFitsMidpointRange } from '../../core/midpoint-range';
 
 export interface ReviewSummary {
   applicationId: string | null;
@@ -181,7 +182,16 @@ export class PublishFormImpl implements OnInit, OnChanges {
   /** Both "from" versions are the ones the method is stated to have been tested with, so both are required. */
   protected get isCompatibilityStepValid(): boolean {
     return this.midpointMinVersionId() !== null && !this.isMidpointVersionRangeInvalid()
-            && this.connectorVersionFrom().trim() !== '';
+            && this.connectorVersionFrom().trim() !== '' && !this.isExistingConnectorOutsideMidpointRange;
+  }
+
+  /**
+   * A connector picked from the catalog has to have a version for some midPoint version the method
+   * supports; a new one simply starts with the method's range.
+   */
+  protected get isExistingConnectorOutsideMidpointRange(): boolean {
+    return this.isExistingConnector && !connectorFitsMidpointRange(this.midpointMinVersionId(),
+      this.midpointMaxVersionId(), this.selectedCatalogConnector?.versionMidpointRanges);
   }
 
   protected getMidpointVersionLabel(id: number | null): string {

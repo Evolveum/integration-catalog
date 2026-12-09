@@ -40,9 +40,24 @@ public final class MethodEditForm {
         confirmConnector();
     }
 
+    /** The new version works with the newest midPoint version on; a new version needs a range. */
     public void changeConnectorVersion(String version) {
         ui.click("edit-connector-edit");
         ui.fill("edit-connector-version", version);
+        ui.selectByIndex("edit-connector-midpoint-new-from", 1);
+        confirmConnector();
+    }
+
+    /**
+     * Adds a connector version for the midPoint versions from {@code midpointFrom} on, and caps the
+     * version it replaces at {@code previousMidpointTo}.
+     */
+    public void changeConnectorVersion(String version, String midpointFrom, String previousVersion,
+            String previousMidpointTo) {
+        ui.click("edit-connector-edit");
+        ui.fill("edit-connector-version", version);
+        ui.selectByLabel("edit-connector-midpoint-new-from", midpointFrom);
+        ui.selectByLabel("edit-connector-midpoint-to-" + previousVersion, previousMidpointTo);
         confirmConnector();
     }
 

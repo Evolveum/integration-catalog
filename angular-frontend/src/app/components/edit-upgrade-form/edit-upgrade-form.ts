@@ -29,6 +29,7 @@ import { hasLogoDetail, IntegrationMethodObjectCapabilities, MidpointVersion, Ob
 import { formatCapabilityLabel } from '../../core/capability-label';
 import { showErrorPage } from '../../core/error-page';
 import { LIMITATIONS_MAX } from '../../core/integration-method-limits';
+import { connectorFitsMidpointRange } from '../../core/midpoint-range';
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownPipe } from '../../core/markdown.pipe';
 import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
@@ -115,7 +116,12 @@ export class EditUpgradeForm implements OnInit, OnDestroy {
   // Mirrors the publish form's compatibility gate: midPoint "From" is required and its range must be valid.
   protected readonly isMidpointRangeValid = computed(() =>
     this.midpointMinVersionId() !== null && !this.isMidpointVersionRangeInvalid()
+    && this.connectorsOutsideMidpointRange().length === 0
   );
+  /** The connectors, staged edits included, none of whose versions works with the method's midPoint range. */
+  protected readonly connectorsOutsideMidpointRange = computed(() => this.displayConnectors()
+    .filter(c => !connectorFitsMidpointRange(this.midpointMinVersionId(), this.midpointMaxVersionId(), c.versionMidpointRanges))
+    .map(c => c.connectorDisplayName || c.name || 'a connector'));
 
   // Tutorial content
   protected readonly methodTutorial = signal<string>('');
@@ -251,6 +257,7 @@ export class EditUpgradeForm implements OnInit, OnDestroy {
       className: p.className ?? '',
       commitTag: p.commitTag ?? '',
       version: p.version ?? c.version,
+      versionMidpointRanges: p.midpointRanges ?? c.versionMidpointRanges,
       objectClassCapabilities: p.connectorCapabilities.map(g => ({
         objectName: g.objectClass,
         capabilities: g.capabilityNames,

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.ArrayList;
@@ -158,6 +159,31 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
         assertThat(link.get("connector_maxversion")).isEqualTo("1.1.0");
     }
 
+    @Test
+    void versionChangeNeedsAMidpointRangeAndEachVersionKeepsItsOwn() throws Exception {
+        Integer oldest = jdbc.queryForObject("select min(id) from midpoint_version", Integer.class);
+        Integer newest = jdbc.queryForObject("select max(id) from midpoint_version", Integer.class);
+        Published im = publishAndApprove("1.0.0");
+        int original = connectorOf(im.methodId(), "1.0");
+        // A new connector takes the method's range: the oldest midPoint version on, no upper limit.
+        assertThat(midpointRangesOf(original)).containsExactly("1.0.0 " + oldest + "-null");
+
+        String revision = editMethod(im, "1.0", true);
+        sendConnectorEdit(im.methodId(), revision, original, null, "1.1.0", "1.0.0", null)
+                .andExpect(status().isBadRequest());
+
+        // 1.1.0 works only with the newest midPoint version, 1.0.0 is capped below it.
+        editConnector(im.methodId(), revision, original, null, "1.1.0", "1.0.0", """
+                [{"version": "1.1.0", "midpointMinVersion": %d, "midpointMaxVersion": null},
+                 {"version": "1.0.0", "midpointMinVersion": %d, "midpointMaxVersion": %d}]
+                """.formatted(newest, oldest, newest - 1));
+        fillBuild(im.methodId(), revision, im.bundleName(), "1.1.0");
+        approve(im.methodId(), revision);
+
+        assertThat(midpointRangesOf(connectorOf(im.methodId(), revision)))
+                .containsExactly("1.0.0 " + oldest + "-" + (newest - 1), "1.1.0 " + newest + "-null");
+    }
+
     // ── Flow steps, as the UI sends them ────────────────────────────────────────────────────────
 
     private record Published(UUID applicationId, UUID methodId, String bundleName) {
@@ -221,22 +247,39 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
                 .andReturn().getResponse().getContentAsString();
     }
 
-    /** The connector edit the form sends after the new revision exists. */
+    /**
+     * The connector edit the form sends after the new revision exists. Like the form, a changed version
+     * comes with a midPoint range for it, here one without limits.
+     */
     private void editConnector(UUID methodId, String revision, int connectorId, String displayName,
                                String version, String baseVersion) throws Exception {
+        String midpointRanges = version.equals(baseVersion) ? "[]" : """
+                [{"version": "%s", "midpointMinVersion": null, "midpointMaxVersion": null}]
+                """.formatted(version);
+        editConnector(methodId, revision, connectorId, displayName, version, baseVersion, midpointRanges);
+    }
+
+    private void editConnector(UUID methodId, String revision, int connectorId, String displayName,
+                               String version, String baseVersion, String midpointRanges) throws Exception {
+        sendConnectorEdit(methodId, revision, connectorId, displayName, version, baseVersion, midpointRanges)
+                .andExpect(status().isOk());
+        bundleIds.add(bundleOf(connectorOf(methodId, revision)));
+    }
+
+    /** {@code midpointRanges} is the JSON list of per-version ranges, or null to leave the field out. */
+    private ResultActions sendConnectorEdit(UUID methodId, String revision, int connectorId, String displayName,
+                                            String version, String baseVersion, String midpointRanges) throws Exception {
         String body = """
                 {"displayName": "%s", "description": "IT", "maintainer": {"category": "COMMUNITY"},
                  "projectHomepage": "https://example.com/it", "supportPortal": null, "bundleDisplayName": null,
                  "version": "%s", "baseVersion": "%s", "commitTag": "v1", "pathToProject": null,
-                 "buildFramework": "MAVEN", "className": "%s", "connectorCapabilities": [],
+                 "buildFramework": "MAVEN", "className": "%s", "midpointRanges": %s, "connectorCapabilities": [],
                  "license": "APACHE_2", "gitCloneUrl": "%s"}
                 """.formatted(displayName != null ? displayName : "IT connector", version, baseVersion,
-                CLASS_NAME, GIT_CLONE_URL);
-        mockMvc.perform(put("/api/integration-method/{id}/{rev}/connectors/{cid}", methodId, revision, connectorId)
-                        .with(SUPERUSER).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isOk());
-        bundleIds.add(bundleOf(connectorOf(methodId, revision)));
+                CLASS_NAME, midpointRanges != null ? midpointRanges : "null", GIT_CLONE_URL);
+        return mockMvc.perform(put("/api/integration-method/{id}/{rev}/connectors/{cid}", methodId, revision, connectorId)
+                .with(SUPERUSER).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private void fillBuild(UUID methodId, String revision, String bundleName, String version) throws Exception {
@@ -298,6 +341,16 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
         return jdbc.queryForList("""
                 select bundle_version from connector_bundle_version where connector_bundle_id = ?
                 order by bundle_version""", String.class, bundleId);
+    }
+
+    /** "version min-max" per version row of the connector, in version order; null = no limit. */
+    private List<String> midpointRangesOf(int connectorId) {
+        return jdbc.query("""
+                select cbv.bundle_version, cv.midpoint_minversion, cv.midpoint_maxversion from connector_version cv
+                join connector_bundle_version cbv on cbv.id = cv.connector_bundle_version_id
+                                                 and cbv.revision = cv.connector_bundle_version_revision
+                where cv.connector_id = ? order by cbv.bundle_version""",
+                (rs, i) -> rs.getString(1) + " " + rs.getObject(2) + "-" + rs.getObject(3), connectorId);
     }
 
     private boolean noEmptyBundleVersions(int bundleId) {

@@ -90,6 +90,13 @@ public class ConnectorVersion implements SetOwnership, GetOwnershipOneMaintainer
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
 
+    /** The midPoint versions this build works with: ids into midpoint_version, inclusive, null = no limit. */
+    @Column(name = "midpoint_minversion")
+    private Integer midpointMinVersionId;
+
+    @Column(name = "midpoint_maxversion")
+    private Integer midpointMaxVersionId;
+
     @OneToMany(mappedBy = "connectorVersion", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ConnVersionCapability> capabilities = new ArrayList<>();
 
@@ -111,6 +118,8 @@ public class ConnectorVersion implements SetOwnership, GetOwnershipOneMaintainer
         clone.setLifecycleState(source.getLifecycleState());
         clone.setFullyQualifiedClassName(source.getFullyQualifiedClassName());
         clone.setErrorMessage(source.getErrorMessage());
+        clone.setMidpointMinVersionId(source.getMidpointMinVersionId());
+        clone.setMidpointMaxVersionId(source.getMidpointMaxVersionId());
         return clone;
     }
 }

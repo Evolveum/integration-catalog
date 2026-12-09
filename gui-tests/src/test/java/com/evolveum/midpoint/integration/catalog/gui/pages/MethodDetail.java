@@ -31,6 +31,11 @@ public final class MethodDetail {
         assertThat(ui.element("method-detail-connector-version")).hasText(version);
     }
 
+    /** @param ranges one per connector version, newest first, as shown, e.g. {@code 1.0.0 4.8 – 4.9} */
+    public void expectConnectorMidpointRanges(String... ranges) {
+        assertThat(ui.element("method-detail-connector-midpoint-range")).hasText(ranges);
+    }
+
     public void expectConnectorDescription(String description) {
         assertThat(ui.element("method-detail-connector-description")).containsText(description);
     }

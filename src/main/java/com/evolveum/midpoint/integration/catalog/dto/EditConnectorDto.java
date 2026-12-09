@@ -30,6 +30,7 @@ public record EditConnectorDto(
         String pathToProject,                                        // connector_bundle_version.path_to_project
         BuildFrameworkType buildFramework,                           // connector_bundle_version.build_framework
         String className,                                            // connector_version.fully_qualified_class_name
+        List<ConnectorVersionMidpointDto> midpointRanges,            // connector_version.midpoint_min/maxversion by version; a version left out keeps its range, a new one must be in
         List<IntegrationMethodCapabilityGroupDto> connectorCapabilities, // conn_version_capability + items (replaced)
         // -- fixed after the first version ---------------------------------------------------------
         ConnectorBundle.LicenseType license,                         // connector_bundle.license

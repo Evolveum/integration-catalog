@@ -76,6 +76,8 @@ export interface IntegrationMethod {
   supportTicketUrl: string | null;       // built from supportTicketId by the backend
   supportTier: SupportTier | null;       // supp_tier_* connector tag of the latest tiered connector, null = not tiered
   hasConnectorBundle: boolean;           // false = no connector to hold a tier, so it cannot be set
+  supportedMidpointVersionIds: number[]; // midpoint_version.id the method runs on: in its range, and every connector has a version for it
+  connectorVersionByMidpoint: Record<string, string>; // connectorVersion as it is on each of those midPoint versions
 }
 
 export interface ObjectClassCapability {
@@ -103,6 +105,7 @@ export interface IncludedConnector {
   version: string | null;      // connector_bundle_version.bundle_version of the current version
   description: string | null;  // connector.description
   tags: ConnectorTag[];        // connector_connector_tag + connector_tag
+  versionByMidpoint: Record<string, string>; // midpoint_version.id -> the version used on that midPoint
 }
 
 export interface ApplicationDetail {

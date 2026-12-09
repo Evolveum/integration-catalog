@@ -492,12 +492,14 @@
         } @else if (filteredCatalogConnectors().length === 0) {
           <div class="cc-empty">No connectors match your search.</div>
         } @else {
-          @for (connector of filteredCatalogConnectors(); track connector.id) {
-            <div class="cc-connector-item"
-                 [class.selected]="pendingCatalogConnector()?.id === connector.id"
-                 (click)="pendingCatalogConnector.set(connector)">
+          @for (connector of filteredCatalogConnectors(); track connector.connectorId) {
+            <div class="cc-connector-item" data-testid="add-connector-catalog-item"
+                 [class.selected]="pendingCatalogConnector()?.connectorId === connector.connectorId"
+                 [class.cc-connector-unfit]="!fitsMethodMidpoint(connector)"
+                 (click)="fitsMethodMidpoint(connector) && pendingCatalogConnector.set(connector)">
               <input type="radio" name="acCatalogConnector"
-                     [checked]="pendingCatalogConnector()?.id === connector.id"
+                     [checked]="pendingCatalogConnector()?.connectorId === connector.connectorId"
+                     [disabled]="!fitsMethodMidpoint(connector)"
                      class="form-check-input flex-shrink-0 radio-input"
                      style="pointer-events: none;">
               <div class="cc-connector-info">
@@ -509,6 +511,9 @@
                 </div>
                 @if (connector.description) {
                   <div class="cc-connector-desc markdown-rendered" [innerHTML]="connector.description | markdown"></div>
+                }
+                @if (!fitsMethodMidpoint(connector)) {
+                  <div class="cc-connector-unfit-note" data-testid="add-connector-catalog-unfit">No version of this connector works with the midPoint versions this integration method supports.</div>
                 }
               </div>
             </div>

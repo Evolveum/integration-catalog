@@ -24,6 +24,7 @@ import { ToastService } from '../../services/toast.service';
 import { formatCapabilityLabel } from '../../core/capability-label';
 import { showErrorPage } from '../../core/error-page';
 import { MarkdownPipe } from '../../core/markdown.pipe';
+import { formatMidpointRange } from '../../core/midpoint-range';
 import { SupportTier, supportTierLabel } from '../../core/support-tier';
 import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
 
@@ -193,6 +194,10 @@ export class IntegrationMethodDetail implements OnInit {
       .filter(o => (o.capabilities?.length ?? 0) > 0);
     this.specificCapabilities.set(specifics);
     this.selectedCapsObject.set(specifics[0]?.objectClass ?? '');
+  }
+
+  protected midpointRangeLabel(min: number | null, max: number | null): string {
+    return formatMidpointRange(min, max, this.midpointVersions());
   }
 
   private resolveMidpointVersion(id: number | null): string {

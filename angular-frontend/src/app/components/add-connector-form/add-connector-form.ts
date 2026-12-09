@@ -22,6 +22,7 @@ import { ConnectorTag, isObsoleteConnector } from '../../models/connector-tag.mo
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownEditor } from '../markdown-editor/markdown-editor';
 import { MarkdownPipe } from '../../core/markdown.pipe';
+import { connectorFitsMidpointRange } from '../../core/midpoint-range';
 import { BackdropCloseDirective } from '../../directives/backdrop-close.directive';
 import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
 
@@ -80,6 +81,9 @@ export class AddConnectorForm implements OnInit {
   @Input() deferSave = false;
   /** Connectors the method already has; the catalog picker hides them. */
   readonly excludedConnectorIds = input<number[]>([]);
+  /** The method's midPoint range as the edit form has it: a picked connector needs a version for it. */
+  readonly methodMidpointMin = input<number | null>(null);
+  readonly methodMidpointMax = input<number | null>(null);
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<string>();
   @Output() staged = new EventEmitter<StagedConnector>();
@@ -287,13 +291,18 @@ export class AddConnectorForm implements OnInit {
     }
   }
 
+  /** Whether one of the connector's versions works with a midPoint version the method supports. */
+  protected fitsMethodMidpoint(c: CatalogConnector): boolean {
+    return connectorFitsMidpointRange(this.methodMidpointMin(), this.methodMidpointMax(), c.versionMidpointRanges);
+  }
+
   protected closeCatalogModal(): void {
     this.showCatalogModal.set(false);
   }
 
   protected confirmCatalogSelection(): void {
     const c = this.pendingCatalogConnector();
-    if (!c) return;
+    if (!c || !this.fitsMethodMidpoint(c)) return;
     this.selectedCatalogConnector.set(c);
     // Clear any prior selection's prefill before applying the newly chosen connector.
     this.resetConnectorFields();
@@ -382,7 +391,8 @@ export class AddConnectorForm implements OnInit {
     this.saveError.set('');
     const cc = this.selectedCatalogConnector();
     const payload: AddConnectorPayload = {
-      existingConnectorId: cc ? cc.id : null,
+      // The connector's own id: cc.id is its bundle's, which a bundle's other connectors share.
+      existingConnectorId: cc ? cc.connectorId : null,
       displayName: this.connectorName(),
       description: this.connectorDescription(),
       maintainer: this.connectorMaintainer()!,

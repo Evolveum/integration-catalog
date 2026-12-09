@@ -13,7 +13,9 @@ import { ApplicationService } from '../../services/application.service';
 import { AuthService, UserRole } from '../../services/auth.service';
 import { LicenseTypeService } from '../../services/license-type.service';
 import { CapabilityPicker, CapabilityGroup } from '../capability-picker/capability-picker';
-import { ImplementationListItem } from '../../models/implementation-list-item.model';
+import { ConnectorVersionMidpoint, ImplementationListItem } from '../../models/implementation-list-item.model';
+import { MidpointVersion } from '../../models/application-detail.model';
+import { connectorFitsMidpointRange } from '../../core/midpoint-range';
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownEditor } from '../markdown-editor/markdown-editor';
 import { BackdropCloseDirective } from '../../directives/backdrop-close.directive';
@@ -35,6 +37,8 @@ export interface ConnectorEditPayload {
   version: string | null;
   /** The version this edit was opened on, so the backend edits that row rather than guessing. */
   baseVersion: string | null;
+  /** The midPoint range of every version, a new one included; the backend matches them by version. */
+  midpointRanges: ConnectorVersionMidpoint[];
   connectorCapabilities: { objectClass: string; capabilityNames: string[]; resourceWide: boolean }[];
 }
 
@@ -51,6 +55,11 @@ export class EditConnectorModal implements OnInit {
   @Input({ required: true }) connector!: ImplementationListItem;
   /** When true, the modal does not persist; it emits the edit for the parent to stage. */
   @Input() deferSave = false;
+  /** Every midPoint version, oldest first, for the range selects. */
+  @Input() midpointVersions: MidpointVersion[] = [];
+  /** The method's own midPoint range, as the form currently has it: some version has to fit it. */
+  @Input() methodMidpointMin: number | null = null;
+  @Input() methodMidpointMax: number | null = null;
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<void>();
   @Output() stagedEdit = new EventEmitter<ConnectorEditPayload>();
@@ -87,6 +96,43 @@ export class EditConnectorModal implements OnInit {
   protected readonly connectorBundleName = signal<string>('');
   protected readonly connectorCapabilities = signal<CapabilityGroup[]>([]);
   protected readonly initialCapabilities = signal<CapabilityGroup[]>([]);
+
+  // ── Supported midPoint versions, per connector version ────
+  /** The ranges of the versions the connector already has, as edited here. */
+  protected readonly versionRanges = signal<ConnectorVersionMidpoint[]>([]);
+  /** The range of the version being added when the version field names a new one; it must be entered. */
+  protected readonly newVersionMin = signal<number | null>(null);
+  protected readonly newVersionMax = signal<number | null>(null);
+  /** The typed version when no version of the connector carries it yet, otherwise null. */
+  protected readonly newVersion = computed<string | null>(() => {
+    const typed = this.connectorVersion().trim();
+    if (!typed || typed === this.loadedVersion.trim()) return null;
+    return this.versionRanges().some(r => r.version === typed) ? null : typed;
+  });
+  private readonly sentRanges = computed<ConnectorVersionMidpoint[]>(() => {
+    const ranges = [...this.versionRanges()];
+    const added = this.newVersion();
+    if (added) {
+      ranges.unshift({ version: added, midpointMinVersion: this.newVersionMin(), midpointMaxVersion: this.newVersionMax() });
+    }
+    return ranges;
+  });
+  protected readonly isNewVersionRangeMissing = computed(() => !!this.newVersion() && this.newVersionMin() === null);
+  protected readonly invalidRangeVersions = computed(() => this.sentRanges()
+    .filter(r => r.midpointMinVersion != null && r.midpointMaxVersion != null && r.midpointMinVersion > r.midpointMaxVersion)
+    .map(r => r.version));
+  /** No version, the new one included, works with any midPoint version the method supports. */
+  protected readonly fitsNoMethodVersion = computed(() =>
+    !connectorFitsMidpointRange(this.methodMidpointMin, this.methodMidpointMax, this.sentRanges()));
+
+  protected midpointVersionsNewestFirst(): MidpointVersion[] {
+    return [...this.midpointVersions].reverse();
+  }
+
+  protected setVersionRange(version: string, bound: 'min' | 'max', value: number | null): void {
+    this.versionRanges.update(ranges => ranges.map(r => r.version !== version ? r
+      : bound === 'min' ? { ...r, midpointMinVersion: value } : { ...r, midpointMaxVersion: value }));
+  }
 
   // ── Development & build ───────────────────────────────────
   protected readonly devProjectHomepage = signal<string>('');
@@ -129,7 +175,10 @@ export class EditConnectorModal implements OnInit {
     // Class name is optional; when given it still has to be a well-formed Java class name.
     const javaOk = !this.isJavaBased
       || (!!this.devBuildTool() && !this.isClassNameInvalid());
-    return devOk && javaOk;
+    const midpointOk = !this.isNewVersionRangeMissing()
+      && this.invalidRangeVersions().length === 0
+      && !this.fitsNoMethodVersion();
+    return devOk && javaOk && midpointOk;
   });
 
   constructor(
@@ -145,6 +194,7 @@ export class EditConnectorModal implements OnInit {
     this.connectorName.set(c.connectorDisplayName || c.name || '');
     this.connectorVersion.set(c.version ?? '');
     this.loadedVersion = c.version ?? '';
+    this.versionRanges.set((c.versionMidpointRanges ?? []).map(r => ({ ...r })));
     this.connectorMaintainer.set(c.maintainer ?? null);
     this.connectorLicense.set(c.licenseType ?? '');
     this.connectorDescription.set(c.implementationDescription ?? '');
@@ -256,6 +306,7 @@ export class EditConnectorModal implements OnInit {
       commitTag: this.devCommitTag() || null,
       version: this.connectorVersion().trim() || null,
       baseVersion: this.loadedVersion.trim() || null,
+      midpointRanges: this.sentRanges(),
       connectorCapabilities: this.connectorCapabilities().map(g => ({
         objectClass: g.objectClass,
         capabilityNames: g.capabilityNames,

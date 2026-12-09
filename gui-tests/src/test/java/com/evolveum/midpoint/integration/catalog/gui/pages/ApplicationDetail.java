@@ -39,6 +39,34 @@ public final class ApplicationDetail {
         assertThat(publishedVersion(versionBadge)).isVisible();
     }
 
+    /**
+     * Toggles one midPoint version in the filter, e.g. {@code 4.9}: on when it was off, off when it
+     * was on. The filter dialog closes again afterwards.
+     */
+    public void toggleMidpointFilter(String midpointVersion) {
+        ui.click("application-filter");
+        ui.click("application-filter-section-versions");
+        ui.element("application-filter-midpoint-version")
+                .filter(new Locator.FilterOptions().setHasText(midpointVersion + " - "))
+                .click();
+        // The dialog closes on a click outside it.
+        ui.element("application-filter-backdrop").click(new Locator.ClickOptions().setPosition(5, 5));
+        ui.expectHidden("application-filter-backdrop");
+    }
+
+    /** Some method of the application lists the connector in exactly this form, e.g. {@code com.x.Y v1.0.0}. */
+    public void expectConnectorShown(String label) {
+        assertThat(connectorChip(label).first()).isVisible();
+    }
+
+    public void expectConnectorNotShown(String label) {
+        assertThat(connectorChip(label)).hasCount(0);
+    }
+
+    private Locator connectorChip(String label) {
+        return ui.element("application-method-connector").filter(new Locator.FilterOptions().setHasText(label));
+    }
+
     /** For a requested application, which shows votes instead of downloads. */
     public void expectVoteCount(int votes) {
         assertThat(ui.element("application-vote-count")).hasText(votes + " vote(s)");
