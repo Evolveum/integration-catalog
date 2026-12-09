@@ -793,8 +793,6 @@ public class ConnectorUploadService {
      * Withdraws an in-review revision: deletes it, the connectors it introduced, and the application
      * too when that revision was all a never-published application had, so no app is left stuck in
      * review with nothing to review.
-     *
-     * @return whether the application was deleted too
      */
     @Transactional
     public boolean cancelIntegrationMethod(UUID methodId, String revision, String username) {
@@ -819,8 +817,6 @@ public class ConnectorUploadService {
     /**
      * Deletes a revision that has been REJECTED since before {@code rejectedBefore}, as cancelling
      * does. Its work package is left alone: the review there is already over.
-     *
-     * @return false when the revision is gone or no longer qualifies, e.g. resubmitted meanwhile
      */
     @Transactional
     public boolean purgeRejectedIntegrationMethod(UUID methodId, String revision, LocalDateTime rejectedBefore) {
@@ -840,8 +836,6 @@ public class ConnectorUploadService {
      * Deletes a never-approved revision with its tutorial, the connectors it introduced, and the
      * application too when that revision was all a never-published application had, so no app is
      * left stuck in review with nothing to review.
-     *
-     * @return whether the application was deleted too
      */
     private boolean deleteUnpublishedRevision(IntegrationMethod draft) {
         UUID methodId = draft.getId();

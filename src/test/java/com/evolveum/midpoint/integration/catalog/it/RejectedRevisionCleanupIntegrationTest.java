@@ -63,7 +63,7 @@ class RejectedRevisionCleanupIntegrationTest extends AbstractCatalogIntegrationT
         List<Integer> connectorIds = connectorIdsOf(rejected.methodId());
         reject(rejected.methodId(), 91);
 
-        purge(rejected.methodId());
+        assertThat(purge(rejected.methodId())).isTrue();
 
         assertThat(methodCount(rejected.methodId())).isZero();
         assertThat(jdbc.queryForObject("select count(*) from connector where id = any(?)", Integer.class,
@@ -77,7 +77,7 @@ class RejectedRevisionCleanupIntegrationTest extends AbstractCatalogIntegrationT
         Published rejected = publish(null);
         reject(rejected.methodId(), 89);
 
-        purge(rejected.methodId());
+        assertThat(purge(rejected.methodId())).isFalse();
 
         assertThat(methodCount(rejected.methodId())).isOne();
     }
@@ -97,15 +97,73 @@ class RejectedRevisionCleanupIntegrationTest extends AbstractCatalogIntegrationT
                 active.applicationId())).isOne();
     }
 
-    /** Purges the method with the 90-day cutoff the job uses by default. */
-    private void purge(UUID methodId) {
-        connectorUploadService.purgeRejectedIntegrationMethod(methodId, "1.0", LocalDateTime.now().minusDays(90));
+    /** Resubmitted after an old rejection: the job's list was read before, the purge must still refuse it. */
+    @Test
+    void aRevisionNoLongerRejectedStays() throws Exception {
+        Published resubmitted = publish(null);
+        reject(resubmitted.methodId(), 91);
+        jdbc.update("update integration_method set lifecycle_state = 'IN_REVIEW' where id = ?", resubmitted.methodId());
+
+        assertThat(purge(resubmitted.methodId())).isFalse();
+
+        assertThat(methodCount(resubmitted.methodId())).isOne();
     }
 
-    /** Marks the method and its connectors rejected the given number of days ago. */
+    @Test
+    void aRevisionAlreadyGoneIsNothingToPurge() {
+        assertThat(purge(UUID.randomUUID())).isFalse();
+    }
+
+    /** A connector another method still uses was not the rejected revision's to take along. */
+    @Test
+    void aConnectorAnotherMethodUsesStays() throws Exception {
+        Published active = publish(null);
+        jdbc.update("update integration_method set lifecycle_state = 'ACTIVE' where id = ?", active.methodId());
+        List<Integer> sharedConnectorIds = connectorIdsOf(active.methodId());
+        Published rejected = publish(active.applicationId());
+        for (Integer connectorId : sharedConnectorIds) {
+            jdbc.update("""
+                    insert into integration_method_connector
+                        (integ_method_id, integ_method_revision, connector_id, connector_minVersion)
+                    values (?, '1.0', ?, '1.0.0')""", rejected.methodId(), connectorId);
+        }
+        // Only the method: the shared connector was not under review, so the rejection left it alone.
+        jdbc.update("""
+                update integration_method set lifecycle_state = 'REJECTED',
+                    updated = now() - make_interval(days => 91) where id = ?""", rejected.methodId());
+
+        assertThat(purge(rejected.methodId())).isTrue();
+
+        assertThat(methodCount(rejected.methodId())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from connector where id = any(?)", Integer.class,
+                (Object) sharedConnectorIds.toArray(new Integer[0]))).isEqualTo(sharedConnectorIds.size());
+        assertThat(connectorIdsOf(active.methodId())).containsExactlyInAnyOrderElementsOf(sharedConnectorIds);
+    }
+
+    /** Only an application the publish flow created goes; a requested one keeps its request and votes. */
+    @Test
+    void aRequestedApplicationStays() throws Exception {
+        Published rejected = publish(null);
+        jdbc.update("update application set lifecycle_state = 'REQUESTED' where id = ?", rejected.applicationId());
+        reject(rejected.methodId(), 91);
+
+        assertThat(purge(rejected.methodId())).isTrue();
+
+        assertThat(methodCount(rejected.methodId())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from application where id = ?", Integer.class,
+                rejected.applicationId())).isOne();
+    }
+
+    /** Purges the method with the 90-day cutoff the job uses by default; whether it was deleted. */
+    private boolean purge(UUID methodId) {
+        return connectorUploadService.purgeRejectedIntegrationMethod(methodId, "1.0", LocalDateTime.now().minusDays(90));
+    }
+
+    /** Marks the method and its connectors' versions under review rejected the given number of days ago, as rejecting does. */
     private void reject(UUID methodId, int daysAgo) {
         jdbc.update("""
-                update connector set lifecycle_state = 'REJECTED' where id in (
+                update connector_version set lifecycle_state = 'REJECTED'
+                where lifecycle_state in ('IN_REVIEW', 'REVIEWING') and connector_id in (
                     select connector_id from integration_method_connector where integ_method_id = ?)""", methodId);
         jdbc.update("""
                 update integration_method set lifecycle_state = 'REJECTED',

@@ -36,8 +36,6 @@ public class RejectedRevisionCleanupJob {
 
     /**
      * Each revision is deleted in its own transaction, so one failure doesn't keep the rest.
-     *
-     * @return how many revisions were deleted
      */
     @Scheduled(cron = "${rejected-cleanup.cron:0 0 3 * * *}")
     public int purgeExpiredRejections() {
