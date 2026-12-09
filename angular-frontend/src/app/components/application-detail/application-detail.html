@@ -566,7 +566,7 @@
                                     </a>
                                   }
                                 } @else if (version.lifecycleState === 'REVIEWING') {
-                                  <span class="badge im-badge-reviewing"><i class="fa-solid fa-lock me-1"></i>Under review</span>
+                                  <span data-testid="application-version-status-reviewing" class="badge im-badge-reviewing"><i class="fa-solid fa-lock me-1"></i>Under review</span>
                                   <!-- Sent only to the submitting side and the reviewer; everyone else sees no link. -->
                                   @if (version.supportTicketUrl; as ticketUrl) {
                                     <a class="im-ticket-link d-inline-flex align-items-center gap-2" [href]="ticketUrl" target="_blank" rel="noopener" (click)="$event.stopPropagation()">
@@ -576,7 +576,7 @@
                                 } @else if (version.lifecycleState === 'ACTIVE') {
                                   <span data-testid="application-version-status-published" class="badge im-badge-published"><i class="fa-regular fa-clock me-1"></i>Published</span>
                                 } @else if (version.lifecycleState === 'REJECTED') {
-                                  <span class="badge im-badge-rejected"><i class="fa-solid fa-xmark me-1"></i>Rejected</span>
+                                  <span data-testid="application-version-status-rejected" class="badge im-badge-rejected"><i class="fa-solid fa-xmark me-1"></i>Rejected</span>
                                 }
 
                                 <!-- Hover-revealed actions (set depends on lifecycle state) -->
@@ -658,7 +658,7 @@
                                 <!-- Always-visible approve/reject (REVIEWING, superuser) -->
                                 @if (version.lifecycleState === 'REVIEWING' && isSuperuser()) {
                                   <div class="im-row-actions-always d-flex align-items-center justify-content-end gap-2">
-                                    <button type="button" class="btn btn-im-reject" (click)="openRejectConfirm(version); $event.stopPropagation()">
+                                    <button data-testid="application-version-reject" type="button" class="btn btn-im-reject" (click)="openRejectConfirm(version); $event.stopPropagation()">
                                       <i class="fa-solid fa-xmark"></i>Reject
                                     </button>
                                     <button type="button" class="btn btn-im-approve" (click)="openApproveConfirm(version); $event.stopPropagation()">

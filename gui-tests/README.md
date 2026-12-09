@@ -9,6 +9,7 @@ The tests follow the base flow guides in `docs/`:
 |---|---|
 | `AdminFlowTest` | admin guide, sections 1 and 3 to 8, as a superuser: publish a new application with a new connector, approve it with build data, check that an anonymous visitor sees it, then change the connector description and the connector version, each with *Save* and with *Save as new version*, approving every change; then downloads the bundle and checks that *All connectors* lists the connector once, with versions 1.0.0, 1.0.1 and 1.0.2 |
 | `ExistingApplicationFlowTest` | a contributor publishes and changes the method before approval, a superuser approves it with a connector without an artifact URL; the contributor then publishes a second method to that application with the same connector, approved without build data; downloads the first method's bundle (no JAR for such a connector) and checks that the connector exists once, used by both methods |
+| `TicketStatusGateTest` | the review ticket's status gates approve and reject: a superuser finds the approval still blocked after the ticket is set to *Rejected* in OpenProject, and the rejection blocked while it is *Closed*, then rejects the method; needs the support portal and `GUI_OPENPROJECT_API_KEY`, and is skipped with the portal off |
 | `RequestFlowTest` | section 2 of both guides: a contributor requests an application, a read-only user is refused a request but votes for it, the requester cancels it |
 | `ContributorFlowTest` | contributor guide, sections 3 and 4: publish, find the method in *My integration methods*, change it with *Save* while it awaits approval (1.0 becomes 1.1 in place), cancel the request |
 | `ApiKeyFlowTest` | a contributor creates an API key in *Settings* and revokes it; needs Gravitee (see below) |
@@ -50,13 +51,12 @@ These must be running:
 - the backend, with the support portal (OpenProject) on or off
 
 With the portal on, a superuser can approve only after the review ticket is closed in OpenProject.
-The tests close it through OpenProject's REST API, so they need an API key in the environment
-(not as a `-D` option, which Surefire would copy into its reports):
-
-```
-set GUI_OPENPROJECT_API_KEY=<key>                         (cmd)
-$env:GUI_OPENPROJECT_API_KEY = "<key>"                    (PowerShell)
-```
+The tests close it through OpenProject's REST API with the key `openproject.api-key` from
+`application.properties`, which Maven hands them as the environment variable
+`GUI_OPENPROJECT_API_KEY` (not a `-D` option, which Surefire would copy into its reports). The
+local OpenProject is seeded with that key, so nothing has to be set; a plain `test` from the Maven
+window in IDEA works. A JUnit run from the editor's gutter bypasses Maven: put the variable into
+that run configuration's environment variables for the tests that approve.
 
 `ApiKeyFlowTest` needs Gravitee (`docker/gravitee`) and the backend started with the
 `-Dgravitee.*` options that `docker/gravitee/seed.sh` prints. The script also makes Gravitee allow
@@ -86,7 +86,8 @@ runs do neither.
 | `-Dgui.readOnly.username` | `u2` | a read-only user |
 | `-Dgui.<user>.password` | the username | e.g. `-Dgui.contributor.password=secret` |
 | `-Dgui.openproject.url` | `http://localhost:8090` | the support portal, when it is on |
-| `-Dgui.headless=false` | `true` | show the browser when debugging a failure |
+| `-Dgui.headless` | `true` (`gui-tests.properties`) | `true` runs the browser without a window |
+| `-Dgui.slowMo` | `0` (`gui-tests.properties`) | milliseconds to pause after every browser action, `0` for none |
 | `-Dgui.timeoutMs` | `20000` | how long an action or a check waits; raise it for a slow environment |
 | `-Dtest=AdminFlowTest` | all | run one class |
 

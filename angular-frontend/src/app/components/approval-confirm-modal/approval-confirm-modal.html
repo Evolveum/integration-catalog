@@ -178,7 +178,7 @@
     </div>
 
     <div class="approval-modal-footer d-flex align-items-center justify-content-between">
-      <button type="button" class="btn approval-modal-cancel" (click)="onCancel()">Cancel</button>
+      <button data-testid="approval-cancel" type="button" class="btn approval-modal-cancel" (click)="onCancel()">Cancel</button>
       <button data-testid="approval-confirm" type="button"
               class="btn d-flex align-items-center gap-2"
               [class.approval-confirm-approve]="mode === 'approve'"
