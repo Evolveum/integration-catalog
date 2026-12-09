@@ -40,6 +40,8 @@ public abstract class AbstractGuiTest {
 
     private static final String BASE_URL = System.getProperty("gui.baseUrl", "http://localhost:4200");
     private static final boolean HEADLESS = Boolean.parseBoolean(System.getProperty("gui.headless", "true"));
+    /** A pause after every browser action, so a run with a visible browser can be followed by eye. */
+    private static final double SLOW_MO_MS = Double.parseDouble(System.getProperty("gui.slowMo", "0"));
 
     private static Playwright playwright;
     private static Browser browser;
@@ -63,7 +65,7 @@ public abstract class AbstractGuiTest {
     @BeforeAll
     static void startBrowser() {
         playwright = Playwright.create();
-        browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(HEADLESS));
+        browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(HEADLESS).setSlowMo(SLOW_MO_MS));
         PlaywrightAssertions.setDefaultAssertionTimeout(TIMEOUT_MS);
     }
 
