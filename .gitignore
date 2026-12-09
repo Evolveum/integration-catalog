@@ -104,3 +104,4 @@ gravitee-local.properties
 it-db.local.properties
 /config/signing/integration-catalog.crt
 /config/signing/integration-catalog.p12
+/start-docker.cmd

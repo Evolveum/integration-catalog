@@ -50,11 +50,25 @@ public final class ApplicationDetail {
         ui.click("cancel-request-confirm");
     }
 
+    /** Opens the reject dialog of a version under review; the buttons show for a superuser only. */
+    public void openRejectDialog(String versionBadge) {
+        versionInState(versionBadge, "reviewing").getByTestId("application-version-reject").click();
+    }
+
+    public void expectRejectedVersion(String versionBadge) {
+        assertThat(versionInState(versionBadge, "rejected")).isVisible();
+    }
+
     private Locator publishedVersion(String versionBadge) {
+        return versionInState(versionBadge, "published");
+    }
+
+    /** @param state the suffix of the row's status badge id, e.g. {@code published} */
+    private Locator versionInState(String versionBadge, String state) {
         Locator badge = page.getByTestId("application-version-badge")
                 .filter(new Locator.FilterOptions().setHasText(versionBadge));
         return ui.element("application-version-row")
-                .filter(new Locator.FilterOptions().setHas(page.getByTestId("application-version-status-published")))
+                .filter(new Locator.FilterOptions().setHas(page.getByTestId("application-version-status-" + state)))
                 .filter(new Locator.FilterOptions().setHas(badge));
     }
 }

@@ -12,14 +12,16 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * Does in OpenProject what a reviewer does there: closes the review ticket, which the catalog
- * requires before approving. OpenProject's pages are not ours, so this uses its REST API.
+ * Does in OpenProject what a reviewer does there: closes or rejects the review ticket, which the
+ * catalog requires before approving or rejecting. OpenProject's pages are not ours, so this uses its REST API.
  * <p>
  * The API key comes from the environment variable {@code GUI_OPENPROJECT_API_KEY}, not a system
  * property, because Surefire copies system properties into its reports.
@@ -32,33 +34,45 @@ public final class SupportPortal {
     private final String apiKey = System.getenv("GUI_OPENPROJECT_API_KEY");
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /** Closes the ticket, the status the catalog waits for before approving. */
     public void closeTicket(int workPackageId) {
+        setStatus(workPackageId, "Closed");
+    }
+
+    /** Rejects the ticket, the status the catalog waits for before rejecting. */
+    public void rejectTicket(int workPackageId) {
+        setStatus(workPackageId, "Rejected");
+    }
+
+    /**
+     * Picks the status by name, not by OpenProject's "closed" flag: "Rejected" is closed too, and
+     * the catalog tells the two apart (see openproject.*-ready-statuses in application.properties).
+     */
+    public void setStatus(int workPackageId, String statusName) {
         if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("Ticket #" + workPackageId + " must be closed before approving."
-                    + " Set GUI_OPENPROJECT_API_KEY to an OpenProject API key, or run the backend with the portal off.");
+            throw new IllegalStateException("Ticket #" + workPackageId + " must be set to " + statusName
+                    + " in the support portal. Set GUI_OPENPROJECT_API_KEY to an OpenProject API key,"
+                    + " or run the backend with the portal off.");
         }
         JsonNode workPackage = send("GET", "/api/v3/work_packages/" + workPackageId, null);
         String body = JSON.createObjectNode()
                 .put("lockVersion", workPackage.path("lockVersion").asInt())
                 .set("_links", JSON.createObjectNode()
-                        .set("status", JSON.createObjectNode().put("href", closedStatusHref())))
+                        .set("status", JSON.createObjectNode().put("href", statusHref(statusName))))
                 .toString();
         send("PATCH", "/api/v3/work_packages/" + workPackageId, body);
     }
 
-    /** "Closed" if the portal has it, otherwise its first status that counts as closed. */
-    private String closedStatusHref() {
-        JsonNode chosen = null;
+    private String statusHref(String statusName) {
+        List<String> available = new ArrayList<>();
         for (JsonNode status : send("GET", "/api/v3/statuses", null).path("_embedded").path("elements")) {
-            if (status.path("isClosed").asBoolean()
-                    && (chosen == null || "Closed".equalsIgnoreCase(status.path("name").asText()))) {
-                chosen = status;
+            String name = status.path("name").asText();
+            if (statusName.equalsIgnoreCase(name)) {
+                return status.path("_links").path("self").path("href").asText();
             }
+            available.add(name);
         }
-        if (chosen == null) {
-            throw new IllegalStateException("OpenProject at " + url + " has no closed status");
-        }
-        return chosen.path("_links").path("self").path("href").asText();
+        throw new IllegalStateException("OpenProject at " + url + " has no status " + statusName + "; it has " + available);
     }
 
     private JsonNode send(String method, String path, String body) {
