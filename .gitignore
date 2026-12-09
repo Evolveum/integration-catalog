@@ -120,3 +120,4 @@ it-db.local.properties
 /docker/gravitee/README.md
 /docker/gravitee/seed.sh
 /local_db/docker-compose.yml
+/start-docker.cmd

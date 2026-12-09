@@ -15,6 +15,7 @@ public record SupportTicketDto(
         String url,
         String status,
         boolean approvalReady,
+        boolean rejectionReady,
         String error
 ) {
 }
