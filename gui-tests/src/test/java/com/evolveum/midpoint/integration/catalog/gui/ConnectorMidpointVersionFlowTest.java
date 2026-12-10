@@ -17,14 +17,17 @@ import com.microsoft.playwright.Locator;
 import org.junit.jupiter.api.Test;
 
 /**
- * Every connector version has its own midPoint range. A new connector starts with the method's; a
- * newer version added in the edit works only with newer midPoint versions, and the filter on the
- * application page then shows each midPoint version the connector version that works with it. A
- * connector without a version for the midPoint versions a new method states cannot be picked for it.
+ * Every connector version has its own midPoint range. A new connector starts at the current midPoint
+ * version (locked in the wizard); a newer version added in the edit works only with newer midPoint
+ * versions, and the filter on the application page then shows each midPoint version the connector
+ * version that works with it. A connector without a version for the midPoint versions a new method
+ * states cannot be picked for it. Expects 4.10 to be the current midPoint version, as the seed has it.
  */
 class ConnectorMidpointVersionFlowTest extends AbstractGuiTest {
 
     private static final String CONNECTOR_CLASS = "com.evolveum.e2e.E2eMidpointConnector";
+
+    private static final String CURRENT_MIDPOINT = "4.10";
 
     private final long runId = System.currentTimeMillis();
     private final String applicationName = "e2e_" + runId + "_midpoint_app";
@@ -42,14 +45,14 @@ class ConnectorMidpointVersionFlowTest extends AbstractGuiTest {
 
         header.signIn(SUPERUSER);
 
-        // A new connector takes the method's range: midPoint 4.8 and newer.
+        // The method supports midPoint 4.8 and newer; its new connector only the current 4.10 and newer.
         wizard.open();
         wizard.defineNewApplication(applicationName);
         wizard.selectFirstMethodType();
         wizard.defineMethod(methodName);
         wizard.selectJavaConnector();
         wizard.defineConnector(connectorName, "1.0.0", CONNECTOR_CLASS);
-        wizard.setCompatibility("1.0.0", "4.8");
+        wizard.setCompatibilityForNewConnector("1.0.0", "4.8", CURRENT_MIDPOINT, "4.9");
         wizard.submit();
 
         header.openApprovalQueue();
@@ -57,26 +60,26 @@ class ConnectorMidpointVersionFlowTest extends AbstractGuiTest {
         String applicationUrl = queue.applicationUrl(row);
         queue.startReview(row);
         queue.approve(row, buildInfo("1.0.0"));
-        openPublishedVersion(application, applicationUrl, "v1").expectConnectorMidpointRanges("1.0.0 4.8 or newer");
+        openPublishedVersion(application, applicationUrl, "v1").expectConnectorMidpointRange("4.10 or newer");
 
-        // 2.0.0 works only from midPoint 4.10 on, so 1.0.0 is capped at 4.9.
+        // 2.0.0 works only from midPoint 4.11 on, so 1.0.0 is capped at 4.10.
         openPublishedVersion(application, applicationUrl, "v1");
         editForm.openFromMethodDetail("1.0");
-        editForm.changeConnectorVersion("2.0.0", "4.10", "1.0.0", "4.9");
+        editForm.changeConnectorVersion("2.0.0", "4.11", "1.0.0", "4.10");
         editForm.saveAsNewVersion();
         header.openApprovalQueue();
         row = queue.findAwaitingRow(methodName, "v2");
         queue.startReview(row);
         queue.approve(row, buildInfo("2.0.0"));
-        openPublishedVersion(application, applicationUrl, "v2")
-                .expectConnectorMidpointRanges("2.0.0 4.10 or newer", "1.0.0 4.8 – 4.9");
+        openPublishedVersion(application, applicationUrl, "v2").expectConnectorMidpointRange("4.11 or newer");
 
-        // Filtered by a midPoint version, the methods list the connector version that works with it.
+        // Filtered by a midPoint version, the methods list the connector version that works with it
+        // (4.11 no longer showing 1.0.0 also proves its range was capped at 4.10).
         application.open(applicationUrl);
-        application.toggleMidpointFilter("4.9");
+        application.toggleMidpointFilter("4.10");
         application.expectConnectorShown(CONNECTOR_CLASS + " v1.0.0");
         application.expectConnectorNotShown(CONNECTOR_CLASS + " v2.0.0");
-        application.toggleMidpointFilter("4.9");
+        application.toggleMidpointFilter("4.10");
         application.toggleMidpointFilter("4.11");
         application.expectConnectorShown(CONNECTOR_CLASS + " v2.0.0");
         application.expectConnectorNotShown(CONNECTOR_CLASS + " v1.0.0");

@@ -113,10 +113,26 @@ public final class PublishWizard {
         ui.expectVisible("publish-review-title");
     }
 
-    /** @param midpointFrom a midPoint version as the list shows it, e.g. {@code 4.8}; no upper limit */
-    public void setCompatibility(String connectorVersion, String midpointFrom) {
-        ui.selectByLabel("publish-compat-midpoint-from", midpointFrom);
+    /**
+     * For a new connector: its own midPoint range starts at the current midPoint version, shown and
+     * locked; a method range ending before it is refused first, then the method gets {@code midpointFrom}
+     * on with no upper limit.
+     */
+    public void setCompatibilityForNewConnector(String connectorVersion, String midpointFrom,
+            String currentMidpoint, String refusedMidpointTo) {
+        // The method's own range starts preselected at the current midPoint version too.
+        assertThat(ui.element("publish-compat-midpoint-from").locator("option:checked")).hasText(currentMidpoint);
+        ui.expectDisabled("publish-compat-connector-midpoint-from");
+        assertThat(ui.element("publish-compat-connector-midpoint-from")).containsText(currentMidpoint);
         ui.fill("publish-compat-connector-from", connectorVersion);
+
+        ui.selectByLabel("publish-compat-midpoint-from", midpointFrom);
+        ui.selectByLabel("publish-compat-midpoint-to", refusedMidpointTo);
+        ui.expectVisible("publish-new-connector-midpoint-mismatch");
+        assertThat(ui.element("publish-compat-continue")).isDisabled();
+
+        ui.selectByIndex("publish-compat-midpoint-to", 0);
+        ui.expectHidden("publish-new-connector-midpoint-mismatch");
         ui.click("publish-compat-continue");
         ui.expectVisible("publish-review-title");
     }

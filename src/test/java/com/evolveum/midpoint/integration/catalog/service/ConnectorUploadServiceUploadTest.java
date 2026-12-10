@@ -24,15 +24,20 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Covers publishing a method together with a brand-new connector: every row the upload creates must
@@ -65,6 +70,7 @@ class ConnectorUploadServiceUploadTest {
     @Mock private TutorialStorageService tutorialStorageService;
     @Mock private OwnershipService ownershipService;
     @Mock private ApplicationEventPublisher events;
+    @Mock private MidpointVersionRepository midpointVersionRepository;
 
     private ConnectorUploadService service;
 
@@ -80,7 +86,7 @@ class ConnectorUploadServiceUploadTest {
                 integrationMethodCapabilityItemRepository, connVersionCapabilityRepository,
                 connVersionCapabilityItemRepository, integrationMethodTypeRepository,
                 integrationMethodConnectorRepository, tutorialStorageService, ownershipService, events,
-                TraceHeaders.none());
+                TraceHeaders.none(), midpointVersionRepository);
     }
 
     @Test
@@ -112,20 +118,47 @@ class ConnectorUploadServiceUploadTest {
         verify(connectorBundleRepository).save(any(ConnectorBundle.class));
     }
 
+    @Test
+    void newConnectorStartsAtTheCurrentMidpointVersion() {
+        when(midpointVersionRepository.findFirstByIsCurrentTrue())
+                .thenReturn(Optional.of(new MidpointVersion().setId(9).setCurrent(true)));
+
+        service.uploadIntegration(uploadWithNewConnector(null, 10), USERNAME);
+
+        ArgumentCaptor<ConnectorVersion> saved = ArgumentCaptor.forClass(ConnectorVersion.class);
+        verify(connectorVersionRepository).save(saved.capture());
+        assertEquals(9, saved.getValue().getMidpointMinVersionId());
+        assertEquals(10, saved.getValue().getMidpointMaxVersionId());
+    }
+
+    @Test
+    void newConnectorIsRefusedWhenTheMethodEndsBeforeTheCurrentMidpointVersion() {
+        when(midpointVersionRepository.findFirstByIsCurrentTrue())
+                .thenReturn(Optional.of(new MidpointVersion().setId(9).setCurrent(true)));
+
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+                () -> service.uploadIntegration(uploadWithNewConnector(8, null), USERNAME));
+        assertEquals(HttpStatus.CONFLICT, refused.getStatusCode());
+    }
+
     private static UploadIntegrationDto uploadWithNewConnector() {
+        return uploadWithNewConnector(9, null);
+    }
+
+    private static UploadIntegrationDto uploadWithNewConnector(Integer methodMidpointMax, Integer connectorMidpointMax) {
         Application application = new Application();
         application.setDisplayName("PeopleSoft");
 
         UploadIntegrationMethodDto method = new UploadIntegrationMethodDto(
                 null, "PeopleSoft via HCM connector", "1.0", "Method description", null,
-                null, MAINTAINER, List.of(), 5, 9, null, null);
+                null, MAINTAINER, List.of(), 5, methodMidpointMax, null, null);
 
         UploadConnectorDto connector = new UploadConnectorDto(
                 "PeopleSoft HCM connector", ConnectorBundle.FrameworkType.JAVA_BASED, "1.0.0",
                 ConnectorBundle.LicenseType.APACHE_2, BuildFrameworkType.MAVEN, "See integration method",
                 MAINTAINER, "https://example.org/hcm", "https://example.org/hcm/issues",
                 "https://example.org/hcm.git", "com.evolveum.polygon.connector.hcm.HcmConnector",
-                null, "v1.0.0", "HCM bundle", null, "1.0.0", null);
+                null, "v1.0.0", "HCM bundle", null, "1.0.0", null, connectorMidpointMax);
 
         return new UploadIntegrationDto(application, method, connector, List.of(), List.of(), List.of());
     }

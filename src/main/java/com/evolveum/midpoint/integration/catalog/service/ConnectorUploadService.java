@@ -94,6 +94,7 @@ public class ConnectorUploadService {
     private final OwnershipService ownershipService;
     private final ApplicationEventPublisher events;
     private final TraceHeaders traceHeaders;
+    private final MidpointVersionRepository midpointVersionRepository;
 
     private record ApplicationResolution(
             Application application,
@@ -138,8 +139,8 @@ public class ConnectorUploadService {
             ConnectorVersion connectorVersion = createConnectorVersion(
                     dto.connector(), uploadRes.connector(), bundleVersion, username);
             connectorVersion.setConnector(uploadRes.connector());
-            // The form asks for the method's range only; the connector's first version starts with it.
-            takeMidpointRangeOf(uploadRes.integrationMethod(), connectorVersion);
+            setNewConnectorMidpointRange(uploadRes.integrationMethod(), connectorVersion,
+                    dto.connector().midpointMaxVersion());
             connectorVersionKey = versionKeyOf(connectorVersion);
 
             uploadRes.bundle().getConnectors().add(uploadRes.connector());
@@ -298,6 +299,24 @@ public class ConnectorUploadService {
         // to the connector, the other two to the bundle version that is built from them.
         bundle.setLifecycleState(LifecycleType.IN_REVIEW);
         return bundle;
+    }
+
+    /**
+     * A connector uploaded with a new method supports the current midPoint version on (falling back to the
+     * method's start while no version is marked current), up to {@code max}; the range has to share a
+     * midPoint version with the method's.
+     */
+    private void setNewConnectorMidpointRange(IntegrationMethod method, ConnectorVersion cv, Integer max) {
+        Integer min = midpointVersionRepository.findFirstByIsCurrentTrue()
+                .map(MidpointVersion::getId)
+                .orElse(method.getMidpointMinVersionId());
+        MidpointRanges.requireOrdered(min, max);
+        if (!MidpointRanges.overlap(method.getMidpointMinVersionId(), method.getMidpointMaxVersionId(), min, max)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The new connector supports only midPoint "
+                    + "versions this integration method does not.");
+        }
+        cv.setMidpointMinVersionId(min);
+        cv.setMidpointMaxVersionId(max);
     }
 
     private static void takeMidpointRangeOf(IntegrationMethod method, ConnectorVersion cv) {
@@ -1036,7 +1055,8 @@ public class ConnectorUploadService {
                     dto.bundleDisplayName(),
                     null,
                     dto.connectorVersionFrom(),
-                    dto.connectorVersionTo());
+                    dto.connectorVersionTo(),
+                    null);
 
             ConnectorBundle bundle = createConnectorBundle(connDto, username);
             connectorBundleRepository.save(bundle);

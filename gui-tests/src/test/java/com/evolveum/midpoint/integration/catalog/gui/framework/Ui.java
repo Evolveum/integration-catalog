@@ -84,4 +84,8 @@ public final class Ui {
     public void expectHidden(String testId) {
         assertThat(element(testId)).isHidden();
     }
+
+    public void expectDisabled(String testId) {
+        assertThat(element(testId)).isDisabled();
+    }
 }

@@ -163,10 +163,11 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
     void versionChangeNeedsAMidpointRangeAndEachVersionKeepsItsOwn() throws Exception {
         Integer oldest = jdbc.queryForObject("select min(id) from midpoint_version", Integer.class);
         Integer newest = jdbc.queryForObject("select max(id) from midpoint_version", Integer.class);
+        Integer current = jdbc.queryForObject("select id from midpoint_version where is_current", Integer.class);
         Published im = publishAndApprove("1.0.0");
         int original = connectorOf(im.methodId(), "1.0");
-        // A new connector takes the method's range: the oldest midPoint version on, no upper limit.
-        assertThat(midpointRangesOf(original)).containsExactly("1.0.0 " + oldest + "-null");
+        // A new connector starts at the current midPoint version, not at the method's (oldest) start.
+        assertThat(midpointRangesOf(original)).containsExactly("1.0.0 " + current + "-null");
 
         String revision = editMethod(im, "1.0", true);
         sendConnectorEdit(im.methodId(), revision, original, null, "1.1.0", "1.0.0", null)
