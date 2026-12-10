@@ -305,6 +305,13 @@ public class ApplicationService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Only a superuser may reject an integration method.");
         }
+        // The same status gate the rejection dialog shows, also enforced here so a direct POST can't skip it.
+        SupportTicketDto ticket = supportTicketService.getStatusOfWorkPackage(methodId, revision, username);
+        if (!ticket.rejectionReady()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ticket.error() != null ? ticket.error()
+                    : "Support ticket #" + ticket.ticketId() + " is " + ticket.status()
+                    + "; rejection unlocks once the ticket reaches the configured status in the support portal.");
+        }
         connectorUploadService.rejectIntegrationMethod(methodId, revision, username);
     }
 

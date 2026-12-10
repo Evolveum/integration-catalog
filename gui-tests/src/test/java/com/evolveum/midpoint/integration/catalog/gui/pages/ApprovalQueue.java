@@ -8,8 +8,7 @@ package com.evolveum.midpoint.integration.catalog.gui.pages;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.OptionalInt;
 
 import com.evolveum.midpoint.integration.catalog.gui.framework.SupportPortal;
 import com.evolveum.midpoint.integration.catalog.gui.framework.Ui;
@@ -17,8 +16,6 @@ import com.microsoft.playwright.Locator;
 
 /** Works with the support portal on or off; see {@link SupportPortal}. */
 public final class ApprovalQueue {
-
-    private static final Pattern TICKET_ID = Pattern.compile("#(\\d+)");
 
     private final Ui ui;
     private final SupportPortal portal;
@@ -50,17 +47,7 @@ public final class ApprovalQueue {
     /** For a version with a connector that has no build data yet: fills it by hand, so no Jenkins build is needed. */
     public void approve(Locator row, ManualBuildInfo build) {
         openApproveDialog(row);
-        ui.click("approval-manual-fill");
-        ui.fill("manual-fill-bundle-name", build.bundleName());
-        ui.fill("manual-fill-version", build.version());
-        ui.fill("manual-fill-class-name", build.className());
-        if (build.downloadLink() == null) {
-            // Offered only for a connector's first version; its later versions inherit the choice.
-            ui.check("manual-fill-artifact-urlless");
-        } else {
-            ui.fill("manual-fill-download-link", build.downloadLink());
-        }
-        ui.click("manual-fill-submit");
+        new ApprovalDialog(ui).fillBuildInfo(build);
         confirmApproval();
     }
 
@@ -68,6 +55,18 @@ public final class ApprovalQueue {
     public void approve(Locator row) {
         openApproveDialog(row);
         confirmApproval();
+    }
+
+    /**
+     * Opens the approve dialog of a version under review, fills its build data and stops at the
+     * ticket step, so the caller can check what the ticket allows.
+     */
+    public ApprovalDialog openTicketStep(Locator row, ManualBuildInfo build) {
+        openApproveDialog(row);
+        ApprovalDialog dialog = new ApprovalDialog(ui);
+        dialog.fillBuildInfo(build);
+        dialog.continueToTicket();
+        return dialog;
     }
 
     private void openApproveDialog(Locator row) {
@@ -80,23 +79,14 @@ public final class ApprovalQueue {
      * already closed, or an open ticket, which is closed in the portal and then rechecked.
      */
     private void confirmApproval() {
-        ui.expectVisible("approval-build-info-complete");
-        ui.click("approval-continue");
-
-        // The id reads just "#" while the ticket is loading, so only a number means it is still open.
-        Locator openTicket = ui.element("approval-ticket-id").filter(new Locator.FilterOptions().setHasText(TICKET_ID));
-        Locator outcome = ui.element("approval-no-ticket").or(ui.element("approval-ticket-ready")).or(openTicket);
-        outcome.first().waitFor();
-        if (openTicket.isVisible()) {
-            Matcher id = TICKET_ID.matcher(openTicket.textContent());
-            id.find();
-            portal.closeTicket(Integer.parseInt(id.group(1)));
-            ui.click("approval-refresh");
-            ui.expectVisible("approval-ticket-ready");
+        ApprovalDialog dialog = new ApprovalDialog(ui);
+        dialog.continueToTicket();
+        OptionalInt openTicket = dialog.blockingTicketId();
+        if (openTicket.isPresent()) {
+            portal.closeTicket(openTicket.getAsInt());
+            dialog.refreshAndExpectReady();
         }
-
-        ui.click("approval-confirm");
-        ui.expectHidden("approval-dialog");
+        dialog.confirm();
     }
 
     /** @param downloadLink {@code null} for a connector without an artifact URL */
