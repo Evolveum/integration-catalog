@@ -12,6 +12,7 @@ import com.evolveum.midpoint.integration.catalog.configuration.JenkinsProperties
 import com.evolveum.midpoint.integration.catalog.configuration.TraceHeaders;
 import com.evolveum.midpoint.integration.catalog.dto.AddConnectorDto;
 import com.evolveum.midpoint.integration.catalog.dto.ApplicationTagDto;
+import com.evolveum.midpoint.integration.catalog.dto.ConnectorVersionMidpointDto;
 import com.evolveum.midpoint.integration.catalog.dto.EditConnectorDto;
 import com.evolveum.midpoint.integration.catalog.dto.EditIntegrationMethodDto;
 import com.evolveum.midpoint.integration.catalog.dto.IntegrationMethodCapabilityGroupDto;
@@ -32,6 +33,7 @@ import com.evolveum.midpoint.integration.catalog.service.event.ConnectorAddedToR
 import com.evolveum.midpoint.integration.catalog.service.event.IntegrationMethodCancelledEvent;
 import com.evolveum.midpoint.integration.catalog.service.event.IntegrationMethodSubmittedEvent;
 import com.evolveum.midpoint.integration.catalog.util.ConnectorVersions;
+import com.evolveum.midpoint.integration.catalog.util.MidpointRanges;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.kohsuke.github.GHRepository;
@@ -92,6 +94,7 @@ public class ConnectorUploadService {
     private final OwnershipService ownershipService;
     private final ApplicationEventPublisher events;
     private final TraceHeaders traceHeaders;
+    private final MidpointVersionRepository midpointVersionRepository;
 
     private record ApplicationResolution(
             Application application,
@@ -136,6 +139,8 @@ public class ConnectorUploadService {
             ConnectorVersion connectorVersion = createConnectorVersion(
                     dto.connector(), uploadRes.connector(), bundleVersion, username);
             connectorVersion.setConnector(uploadRes.connector());
+            setNewConnectorMidpointRange(uploadRes.integrationMethod(), connectorVersion,
+                    dto.connector().midpointMaxVersion());
             connectorVersionKey = versionKeyOf(connectorVersion);
 
             uploadRes.bundle().getConnectors().add(uploadRes.connector());
@@ -146,6 +151,8 @@ public class ConnectorUploadService {
             persistEntities(uploadRes, bundleVersion, connectorVersion);
             saveConnectorVersionCapabilities(dto, connectorVersion);
         } else {
+            requireMidpointOverlap(uploadRes.integrationMethod().getMidpointMinVersionId(),
+                    uploadRes.integrationMethod().getMidpointMaxVersionId(), uploadRes.connector());
             connectorVersionKey = currentVersionOf(uploadRes.connector());
         }
 
@@ -206,6 +213,7 @@ public class ConnectorUploadService {
         integrationMethod = new IntegrationMethod();
         integrationMethod.setApplication(application);
         integrationMethod.setLifecycleState(LifecycleType.IN_REVIEW);
+        MidpointRanges.requireOrdered(imDto.midpointMinVersion(), imDto.midpointMaxVersion());
         integrationMethod.setMidpointMinVersionId(imDto.midpointMinVersion());
         integrationMethod.setMidpointMaxVersionId(imDto.midpointMaxVersion());
         setApplicationVersionRange(integrationMethod, imDto.appMinVersion(), imDto.appMaxVersion());
@@ -291,6 +299,39 @@ public class ConnectorUploadService {
         // to the connector, the other two to the bundle version that is built from them.
         bundle.setLifecycleState(LifecycleType.IN_REVIEW);
         return bundle;
+    }
+
+    /**
+     * A new connector, published with a method or added to one in the edit form, supports the current
+     * midPoint version on (falling back to the method's start while no version is marked current), up to
+     * {@code max}; the range has to share a midPoint version with the method's.
+     */
+    private void setNewConnectorMidpointRange(IntegrationMethod method, ConnectorVersion cv, Integer max) {
+        Integer min = midpointVersionRepository.findFirstByIsCurrentTrue()
+                .map(MidpointVersion::getId)
+                .orElse(method.getMidpointMinVersionId());
+        MidpointRanges.requireOrdered(min, max);
+        if (!MidpointRanges.overlap(method.getMidpointMinVersionId(), method.getMidpointMaxVersionId(), min, max)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The new connector supports only midPoint "
+                    + "versions this integration method does not.");
+        }
+        cv.setMidpointMinVersionId(min);
+        cv.setMidpointMaxVersionId(max);
+    }
+
+    /**
+     * A connector is linked to a method only when one of its versions works with at least one midPoint
+     * version the method supports; otherwise the method could never be set up with it.
+     */
+    private static void requireMidpointOverlap(Integer methodMin, Integer methodMax, Connector connector) {
+        boolean overlaps = connector.getConnectorVersions() != null && connector.getConnectorVersions().stream()
+                .filter(cv -> cv.getConnectorBundleVersion() != null)
+                .anyMatch(cv -> MidpointRanges.overlap(methodMin, methodMax,
+                        cv.getMidpointMinVersionId(), cv.getMidpointMaxVersionId()));
+        if (!overlaps) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No version of the connector "
+                    + connector.getDisplayName() + " works with the midPoint versions this integration method supports.");
+        }
     }
 
     /** Saves the range as given; it is free text, checked neither against the application's versions nor for order. */
@@ -554,9 +595,6 @@ public class ConnectorUploadService {
         if (rewriteExisting) {
             updated.setSupportTicketId(existing.getSupportTicketId());
         }
-        // Supported midPoint version range comes from the edit form (prefilled from the source revision).
-        updated.setMidpointMinVersionId(dto.midpointMinVersion());
-        updated.setMidpointMaxVersionId(dto.midpointMaxVersion());
         String tutorialFolder;
         if (rewriteExisting) {
             // Move the single tutorial folder over to the bumped revision and point file_path at it.
@@ -572,6 +610,7 @@ public class ConnectorUploadService {
                 ? new ArrayList<>(integrationMethodTypeRepository.findAllById(dto.typeIds()))
                 : new ArrayList<>(existing.getIntegMethodTypes()));
         if (dto != null) {
+            MidpointRanges.requireOrdered(dto.midpointMinVersion(), dto.midpointMaxVersion());
             updated.setMidpointMinVersionId(dto.midpointMinVersion());
             updated.setMidpointMaxVersionId(dto.midpointMaxVersion());
             setApplicationVersionRange(updated, dto.appMinVersion(), dto.appMaxVersion());
@@ -963,6 +1002,12 @@ public class ConnectorUploadService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "The connector is already linked to this integration method.");
         }
+        if (dto.existingConnectorId() != null) {
+            connectorRepository.findById(dto.existingConnectorId()).ifPresent(existing -> requireMidpointOverlap(
+                    dto.midpointMinVersion() != null ? dto.midpointMinVersion() : source.getMidpointMinVersionId(),
+                    dto.midpointMaxVersion() != null ? dto.midpointMaxVersion() : source.getMidpointMaxVersionId(),
+                    existing));
+        }
 
         boolean forkedNewDraft = source.getLifecycleState() == LifecycleType.ACTIVE;
         IntegrationMethod target;
@@ -970,6 +1015,14 @@ public class ConnectorUploadService {
             target = createDraft(source, null, nextMajorRevision(source.getId(), source.getApplication().getId()));
         } else {
             target = source;
+        }
+
+        // Before the connector: whether it is new or existing, it is checked against this range.
+        if (dto.midpointMinVersion() != null) {
+            target.setMidpointMinVersionId(dto.midpointMinVersion());
+        }
+        if (dto.midpointMaxVersion() != null) {
+            target.setMidpointMaxVersionId(dto.midpointMaxVersion());
         }
 
         Connector connector;
@@ -997,7 +1050,8 @@ public class ConnectorUploadService {
                     dto.bundleDisplayName(),
                     null,
                     dto.connectorVersionFrom(),
-                    dto.connectorVersionTo());
+                    dto.connectorVersionTo(),
+                    null);
 
             ConnectorBundle bundle = createConnectorBundle(connDto, username);
             connectorBundleRepository.save(bundle);
@@ -1015,17 +1069,11 @@ public class ConnectorUploadService {
             connectorRepository.save(connector);
 
             ConnectorVersion connectorVersion = createConnectorVersion(connDto, connector, bundleVersion, username);
+            setNewConnectorMidpointRange(target, connectorVersion, dto.connectorMidpointMaxVersion());
             connectorVersionRepository.save(connectorVersion);
 
             connectorMinVersion = firstNonBlank(dto.connectorVersionFrom(), versionKeyOf(connectorVersion), DEFAULT_REVISION);
             saveConnectorVersionCapabilities(dto.connectorCapabilities(), connectorVersion);
-        }
-
-        if (dto.midpointMinVersion() != null) {
-            target.setMidpointMinVersionId(dto.midpointMinVersion());
-        }
-        if (dto.midpointMaxVersion() != null) {
-            target.setMidpointMaxVersionId(dto.midpointMaxVersion());
         }
 
         IntegrationMethodConnector imc = new IntegrationMethodConnector();
@@ -1235,6 +1283,11 @@ public class ConnectorUploadService {
                 ? dto.version().trim() : currentVersion;
 
         boolean versionChanged = !requestedVersion.equals(currentVersion);
+        Map<String, ConnectorVersionMidpointDto> midpointRanges = midpointRangesByVersion(dto);
+        if (versionChanged && !midpointRanges.containsKey(requestedVersion)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Enter the midPoint versions the connector version " + requestedVersion + " supports.");
+        }
         String currentClassName = firstNonBlank(baseCv != null ? baseCv.getFullyQualifiedClassName() : null,
                 connector.getFullyQualifiedClassName());
         String requestedClassName = firstNonBlank(dto.className(), currentClassName);
@@ -1273,6 +1326,8 @@ public class ConnectorUploadService {
             if (baseCv != null) {
                 applyVersionEdit(baseCv, baseCbv, dto, requestedClassName, requestedCommitTag, null);
             }
+            applyMidpointRanges(connector, midpointRanges);
+            requireMidpointOverlap(method.getMidpointMinVersionId(), method.getMidpointMaxVersionId(), connector);
             connectorRepository.save(connector);
             return;
         }
@@ -1327,6 +1382,12 @@ public class ConnectorUploadService {
             cv.setFullyQualifiedClassName(requestedClassName);
             cv.setLifecycleState(LifecycleType.IN_REVIEW);
             cv.setErrorMessage(errorMessage);
+            // A class name fix without a new version keeps the range of the row it was made on; a new
+            // version gets the one the editor entered, below.
+            if (baseCv != null) {
+                cv.setMidpointMinVersionId(baseCv.getMidpointMinVersionId());
+                cv.setMidpointMaxVersionId(baseCv.getMidpointMaxVersionId());
+            }
             connectorVersionRepository.save(cv);
             connector.getConnectorVersions().add(cv);
 
@@ -1342,7 +1403,34 @@ public class ConnectorUploadService {
             admitVersion(link, requestedVersion);
         }
 
+        applyMidpointRanges(connector, midpointRanges);
+        requireMidpointOverlap(method.getMidpointMinVersionId(), method.getMidpointMaxVersionId(), connector);
         connectorRepository.save(connector);
+    }
+
+    /** The ranges the modal sent, by version; each must start no later than it ends. */
+    private static Map<String, ConnectorVersionMidpointDto> midpointRangesByVersion(EditConnectorDto dto) {
+        Map<String, ConnectorVersionMidpointDto> ranges = new HashMap<>();
+        if (dto.midpointRanges() != null) {
+            for (ConnectorVersionMidpointDto range : dto.midpointRanges()) {
+                if (range != null && range.version() != null && !range.version().isBlank()) {
+                    MidpointRanges.requireOrdered(range.midpointMinVersion(), range.midpointMaxVersion());
+                    ranges.put(range.version().trim(), range);
+                }
+            }
+        }
+        return ranges;
+    }
+
+    /** Writes the sent ranges onto the connector's version rows, matched by version; the rest keep theirs. */
+    private static void applyMidpointRanges(Connector connector, Map<String, ConnectorVersionMidpointDto> ranges) {
+        for (ConnectorVersion cv : connector.getConnectorVersions()) {
+            ConnectorVersionMidpointDto range = ranges.get(ConnectorVersions.versionOf(cv));
+            if (range != null) {
+                cv.setMidpointMinVersionId(range.midpointMinVersion());
+                cv.setMidpointMaxVersionId(range.midpointMaxVersion());
+            }
+        }
     }
 
     /**
@@ -1493,6 +1581,8 @@ public class ConnectorUploadService {
             // Same version: rewrite the original's matching build rows with the corrected values.
             ownershipService.copyMaintainer(cloneCv, origCv);
             origCv.setFullyQualifiedClassName(cloneCv.getFullyQualifiedClassName());
+            origCv.setMidpointMinVersionId(cloneCv.getMidpointMinVersionId());
+            origCv.setMidpointMaxVersionId(cloneCv.getMidpointMaxVersionId());
             ConnectorBundleVersion origCbv = origCv.getConnectorBundleVersion();
             ConnectorBundleVersion cloneCbv = cloneCv.getConnectorBundleVersion();
             if (origCbv != null && cloneCbv != null) {
@@ -1506,6 +1596,16 @@ public class ConnectorUploadService {
             deleteCapabilitiesOfConnectorVersion(origCv);
             cloneCapabilitiesOfConnectorVersion(cloneCv, origCv);
             connectorVersionRepository.save(origCv);
+        }
+        // The midPoint range can be edited on any version, not only the newest: carry every one back.
+        for (ConnectorVersion edited : clone.getConnectorVersions()) {
+            String version = ConnectorVersions.versionOf(edited);
+            original.getConnectorVersions().stream()
+                    .filter(cv -> Objects.equals(ConnectorVersions.versionOf(cv), version))
+                    .forEach(cv -> {
+                        cv.setMidpointMinVersionId(edited.getMidpointMinVersionId());
+                        cv.setMidpointMaxVersionId(edited.getMidpointMaxVersionId());
+                    });
         }
         connectorRepository.save(original);
 

@@ -16,7 +16,7 @@ import { ApprovalConfirmModal } from '../approval-confirm-modal/approval-confirm
 import { StartReviewModal } from '../start-review-modal/start-review-modal';
 import { DownloadInfoModal } from '../download-info-modal/download-info-modal';
 import { ManualFillModal } from '../manual-fill-modal/manual-fill-modal';
-import { ImplementationListItem } from '../../models/implementation-list-item.model';
+import { ConnectorVersionMidpoint, ImplementationListItem } from '../../models/implementation-list-item.model';
 import { isArtifactUrllessConnector, isObsoleteConnector } from '../../models/connector-tag.model';
 import { CapabilityState, hasLogoDetail, IntegrationMethodObjectCapabilities, MidpointVersion, ObjectClassCapability } from '../../models/application-detail.model';
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
@@ -24,6 +24,7 @@ import { ToastService } from '../../services/toast.service';
 import { formatCapabilityLabel } from '../../core/capability-label';
 import { showErrorPage } from '../../core/error-page';
 import { MarkdownPipe } from '../../core/markdown.pipe';
+import { formatMidpointRange } from '../../core/midpoint-range';
 import { SupportTier, supportTierLabel } from '../../core/support-tier';
 import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
 
@@ -193,6 +194,15 @@ export class IntegrationMethodDetail implements OnInit {
       .filter(o => (o.capabilities?.length ?? 0) > 0);
     this.specificCapabilities.set(specifics);
     this.selectedCapsObject.set(specifics[0]?.objectClass ?? '');
+  }
+
+  /** The midPoint range of the connector version this method uses; undefined while that version is not built. */
+  protected usedVersionMidpointRange(c: ImplementationListItem): ConnectorVersionMidpoint | undefined {
+    return c.versionMidpointRanges.find(r => r.version === c.version);
+  }
+
+  protected midpointRangeLabel(min: number | null, max: number | null): string {
+    return formatMidpointRange(min, max, this.midpointVersions());
   }
 
   private resolveMidpointVersion(id: number | null): string {

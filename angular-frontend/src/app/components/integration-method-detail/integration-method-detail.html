@@ -217,6 +217,12 @@
                   <span class="view-connector-label">Connector version:</span>
                   <span data-testid="method-detail-connector-version" class="view-connector-value"><span class="im-version-badge">{{ c.version || '—' }}</span></span>
                 </div>
+                @if (usedVersionMidpointRange(c); as r) {
+                  <div class="view-connector-row">
+                    <span class="view-connector-label">Supported midPoint version:</span>
+                    <span data-testid="method-detail-connector-midpoint-range" class="view-connector-value">{{ midpointRangeLabel(r.midpointMinVersion, r.midpointMaxVersion) }}</span>
+                  </div>
+                }
                 @if (hasDuplicateVersion(c)) {
                   <div class="version-exists-warning d-flex align-items-start gap-2">
                     <i class="fa-solid fa-triangle-exclamation version-exists-warning-icon"></i>

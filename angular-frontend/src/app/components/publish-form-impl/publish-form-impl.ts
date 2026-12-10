@@ -24,6 +24,7 @@ import { COMMIT_HELP_STEPS, COMMIT_HELP_TITLE } from '../download-info-modal/com
 import { LinksService } from '../../services/links.service';
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownEditor } from '../markdown-editor/markdown-editor';
+import { connectorFitsMidpointRange, midpointRangesOverlap } from '../../core/midpoint-range';
 
 export interface ReviewSummary {
   applicationId: string | null;
@@ -181,7 +182,34 @@ export class PublishFormImpl implements OnInit, OnChanges {
   /** Both "from" versions are the ones the method is stated to have been tested with, so both are required. */
   protected get isCompatibilityStepValid(): boolean {
     return this.midpointMinVersionId() !== null && !this.isMidpointVersionRangeInvalid()
-            && this.connectorVersionFrom().trim() !== '';
+            && this.connectorVersionFrom().trim() !== '' && !this.isExistingConnectorOutsideMidpointRange
+            && !this.isNewConnectorOutsideMidpointRange;
+  }
+
+  /** The midPoint version marked current: where a new connector's own range starts, fixed. */
+  protected readonly currentMidpointVersion = computed(() => this.midpointVersions().find(v => v.isCurrent) ?? null);
+  /** The end of a new connector's own midPoint range; null = no limit. */
+  protected readonly connectorMidpointMaxVersionId = signal<number | null>(null);
+  /** The current midPoint version and the newer ones, newest first: the only ends a new connector's range can have. */
+  protected readonly connectorMidpointMaxOptions = computed(() => {
+    const current = this.currentMidpointVersion();
+    return this.midpointVersionsDesc().filter(v => !current || v.id >= current.id);
+  });
+
+  /** A new connector starts at the current midPoint version, so the method has to support some version from there on. */
+  protected get isNewConnectorOutsideMidpointRange(): boolean {
+    return !this.isExistingConnector && this.midpointMinVersionId() !== null
+      && !midpointRangesOverlap(this.midpointMinVersionId(), this.midpointMaxVersionId(),
+        this.currentMidpointVersion()?.id ?? null, this.connectorMidpointMaxVersionId());
+  }
+
+  /**
+   * A connector picked from the catalog has to have a version for some midPoint version the method
+   * supports; a new one simply starts with the method's range.
+   */
+  protected get isExistingConnectorOutsideMidpointRange(): boolean {
+    return this.isExistingConnector && !connectorFitsMidpointRange(this.midpointMinVersionId(),
+      this.midpointMaxVersionId(), this.selectedCatalogConnector?.versionMidpointRanges);
   }
 
   protected getMidpointVersionLabel(id: number | null): string {
@@ -274,7 +302,13 @@ export class PublishFormImpl implements OnInit, OnChanges {
       this.connectorMaintainer.set(this.authService.defaultMaintainer());
     }
     this.applicationService.getMidpointVersions().subscribe({
-      next: (versions) => this.midpointVersions.set(versions)
+      next: (versions) => {
+        this.midpointVersions.set(versions);
+        // The method's range starts at the current midPoint version unless the user picks another.
+        if (this.midpointMinVersionId() === null) {
+          this.midpointMinVersionId.set(versions.find(v => v.isCurrent)?.id ?? null);
+        }
+      }
     });
   }
 
@@ -439,7 +473,8 @@ export class PublishFormImpl implements OnInit, OnChanges {
         // so there is nothing to copy it for. Without this the backend would build a duplicate of it.
         existingConnectorId: this.isExistingConnector ? (this.selectedCatalogConnector?.connectorId ?? null) : null,
         connectorMinVersion: this.connectorVersionFrom() || null,
-        connectorMaxVersion: this.connectorVersionTo() || null
+        connectorMaxVersion: this.connectorVersionTo() || null,
+        midpointMaxVersion: this.isExistingConnector ? null : this.connectorMidpointMaxVersionId()
       },
       files: [],
       integrationMethodCapabilities: summary?.imCapabilities ?? [],

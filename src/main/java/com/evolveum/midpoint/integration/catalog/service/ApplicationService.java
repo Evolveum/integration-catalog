@@ -506,8 +506,8 @@ public class ApplicationService {
         requestVotingService.cancelRequest(requestId);
     }
 
-    public void recordMethodDownload(UUID methodId, String revision, String ip, String userAgent) {
-        connectorDownloadService.recordMethodDownload(methodId, revision, ip, userAgent);
+    public void recordMethodDownload(UUID methodId, String revision, Integer midpointVersionId, String ip, String userAgent) {
+        connectorDownloadService.recordMethodDownload(methodId, revision, midpointVersionId, ip, userAgent);
     }
 
     public List<ApplicationDto> getAllApplications() {
@@ -607,7 +607,8 @@ public class ApplicationService {
                                     latest != null ? latest.getPathToProject() : null,
                                     connector.getFullyQualifiedClassName(),
                                     applicationMapper.mapLatestPublishedConnectorVersionCapabilities(connector),
-                                    applicationMapper.mapConnectorTags(connector)
+                                    applicationMapper.mapConnectorTags(connector),
+                                    ApplicationMapper.versionMidpointRanges(connector)
                             ));
                 })
                 .toList();

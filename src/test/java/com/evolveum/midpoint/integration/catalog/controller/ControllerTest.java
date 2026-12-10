@@ -606,7 +606,8 @@ class ControllerTest {
                 null,
                 "com.evolveum.polygon.connector.ldap.LdapConnector",
                 List.of(),
-                List.of(new ConnectorTagDto("obsolete", "Obsolete"))
+                List.of(new ConnectorTagDto("obsolete", "Obsolete")),
+                List.of()
         );
         when(applicationService.listCatalogConnectors()).thenReturn(List.of(dto));
 

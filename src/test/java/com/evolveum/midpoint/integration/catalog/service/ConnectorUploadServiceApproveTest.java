@@ -78,6 +78,7 @@ class ConnectorUploadServiceApproveTest {
     @Mock private TutorialStorageService tutorialStorageService;
     @Mock private OwnershipService ownershipService;
     @Mock private ApplicationEventPublisher events;
+    @Mock private MidpointVersionRepository midpointVersionRepository;
 
     private ConnectorUploadService service;
 
@@ -115,7 +116,7 @@ class ConnectorUploadServiceApproveTest {
                 integrationMethodCapabilityItemRepository, connVersionCapabilityRepository,
                 connVersionCapabilityItemRepository, integrationMethodTypeRepository,
                 integrationMethodConnectorRepository, tutorialStorageService, ownershipService, events,
-                TraceHeaders.none());
+                TraceHeaders.none(), midpointVersionRepository);
 
         buildPublishedBundle();
         buildDraftClone();

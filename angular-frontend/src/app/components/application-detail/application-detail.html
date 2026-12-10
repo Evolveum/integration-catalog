@@ -318,7 +318,7 @@
                       <input type="text" class="form-control border-0" placeholder="Search"
                              [value]="methodSearchQuery()" (input)="onMethodSearchChange($event)" />
                     </div>
-                    <button type="button" (click)="toggleFilterModal()" class="btn btn-sm btn-filter d-flex align-items-center gap-2">
+                    <button data-testid="application-filter" type="button" (click)="toggleFilterModal()" class="btn btn-sm btn-filter d-flex align-items-center gap-2">
                       <i class="fa-solid fa-filter icon-xl"></i>
                       Filter
                     </button>
@@ -361,7 +361,7 @@
 
                   <!-- Filter Modal -->
                   @if (isFilterModalOpen()) {
-                    <div class="position-fixed top-0 start-0 w-100 h-100 modal-backdrop" [appBackdropClose]="filterDialog" (backdropClose)="toggleFilterModal()">
+                    <div data-testid="application-filter-backdrop" class="position-fixed top-0 start-0 w-100 h-100 modal-backdrop" [appBackdropClose]="filterDialog" (backdropClose)="toggleFilterModal()">
                       <div #filterDialog class="position-fixed top-50 start-50 translate-middle bg-white rounded shadow-lg modal-content-box" (click)="$event.stopPropagation()">
                         <div class="d-flex flex-column h-100">
                           <div class="d-flex flex-grow-1 overflow-hidden">
@@ -370,7 +370,7 @@
                                 <button type="button" (click)="selectFilterSection('capabilities')" class="modal-section-btn" [class.modal-section-btn-active]="selectedFilterSection() === 'capabilities'">
                                   <span class="font-weight-medium">Capabilities</span>
                                 </button>
-                                <button type="button" (click)="selectFilterSection('versions')" class="modal-section-btn" [class.modal-section-btn-active]="selectedFilterSection() === 'versions'">
+                                <button data-testid="application-filter-section-versions" type="button" (click)="selectFilterSection('versions')" class="modal-section-btn" [class.modal-section-btn-active]="selectedFilterSection() === 'versions'">
                                   <span class="font-weight-medium">Midpoint Version</span>
                                 </button>
                               </div>
@@ -388,7 +388,7 @@
                               @if (selectedFilterSection() === 'versions') {
                                 <div class="d-flex flex-wrap gap-2">
                                   @for (ver of midpointVersions(); track ver.id) {
-                                    <span class="badge badge-selectable" [class.badge-selectable-active]="isMidpointVersionSelected(ver.id)" [class.badge-selectable-inactive]="!isMidpointVersionSelected(ver.id)" (click)="toggleMidpointVersionFilter(ver.id)">
+                                    <span data-testid="application-filter-midpoint-version" class="badge badge-selectable" [class.badge-selectable-active]="isMidpointVersionSelected(ver.id)" [class.badge-selectable-inactive]="!isMidpointVersionSelected(ver.id)" (click)="toggleMidpointVersionFilter(ver.id)">
                                       {{ ver.version }} - {{ ver.versionName }}
                                     </span>
                                   } @empty {
@@ -540,7 +540,7 @@
                                   @if (isConnectorsSectionExpanded(rowKey(version))) {
                                     <div class="d-flex flex-wrap gap-2">
                                       @for (connector of version.connectors; track connector.className) {
-                                        <span class="badge badge-capability badge-connector" (click)="$event.stopPropagation()">
+                                        <span data-testid="application-method-connector" class="badge badge-capability badge-connector" (click)="$event.stopPropagation()">
                                           {{ connectorChipLabel(connector) }}
                                           @if (isObsoleteConnector(connector.tags)) {
                                             <span class="connector-obsolete-tag"><i class="fa-solid fa-triangle-exclamation me-1"></i>Deprecated</span>

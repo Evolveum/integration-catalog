@@ -462,6 +462,7 @@
           <span class="alert-text">
             <strong>Note</strong>&nbsp;These settings belong to the integration method{{ compatScopeName }}, not to the
             connector itself. Other integration methods using the same connector keep their own ranges.
+            @if (!isExistingConnector) { Only the midPoint versions of a new connector belong to the connector. }
           </span>
         </div>
 
@@ -486,7 +487,7 @@
             </div>
             <div>
               <label class="form-label form-label-upload">To version</label>
-              <select class="form-select compat-version-select"
+              <select data-testid="publish-compat-midpoint-to" class="form-select compat-version-select"
                       [ngModel]="midpointMaxVersionId()"
                       (ngModelChange)="midpointMaxVersionId.set($event)">
                 <option [ngValue]="null">Select version</option>
@@ -498,6 +499,8 @@
           </div>
           @if (isMidpointVersionRangeInvalid()) {
             <div class="field-error">Invalid range. "To version" cannot be lower than "From version".</div>
+          } @else if (isExistingConnectorOutsideMidpointRange) {
+            <div class="field-error" data-testid="publish-midpoint-connector-mismatch">No version of the connector {{ selectedCatalogConnector?.displayName }} works with these midPoint versions. Choose a range it supports, or another connector.</div>
           } @else {
             <div class="form-text">Only include versions you have actively tested. Untested versions can be added later.</div>
           }
@@ -577,6 +580,39 @@
               <div class="field-error">"From version" is required.</div>
             }
             <div class="form-text mb-3">Users can search for this connector by version range.</div>
+
+            @if (!isExistingConnector) {
+              <!-- The new connector's own midPoint range: a new connector starts at the current midPoint. -->
+              <div class="compat-range-label">SUPPORTED MIDPOINT VERSIONS OF THIS CONNECTOR</div>
+              <div class="d-flex gap-3 mb-2">
+                <div class="flex-grow-1">
+                  <label class="form-label form-label-upload">
+                    From version
+                    <span class="info-icon-wrapper position-relative ms-2 d-inline-flex align-items-center">
+                      <i class="fa-solid fa-circle-info info-icon"></i>
+                      <span class="info-tooltip">A new connector supports the current midPoint version and newer ones.</span>
+                    </span>
+                  </label>
+                  <select data-testid="publish-compat-connector-midpoint-from" class="form-select" disabled>
+                    <option>{{ currentMidpointVersion()?.version ?? 'Same as the integration method' }}</option>
+                  </select>
+                </div>
+                <div class="flex-grow-1">
+                  <label class="form-label form-label-upload">To version</label>
+                  <select data-testid="publish-compat-connector-midpoint-to" class="form-select"
+                          [ngModel]="connectorMidpointMaxVersionId()"
+                          (ngModelChange)="connectorMidpointMaxVersionId.set($event)">
+                    <option [ngValue]="null">No limit</option>
+                    @for (v of connectorMidpointMaxOptions(); track v.id) {
+                      <option [ngValue]="v.id">{{ v.version }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+              @if (isNewConnectorOutsideMidpointRange) {
+                <div class="field-error" data-testid="publish-new-connector-midpoint-mismatch">A new connector supports midPoint {{ currentMidpointVersion()?.version }} and newer, but this integration method ends before that. Extend the method's supported midPoint range.</div>
+              }
+            }
             @if (!compatInfoDismissed()) {
               <div class="compat-info-note d-flex gap-2 align-items-center">
                 <i class="fa-solid fa-circle-info compat-info-icon flex-shrink-0"></i>
@@ -758,6 +794,15 @@
                 <span class="review-detail-value">
                   {{ connectorVersionFrom() }}
                   @if (connectorVersionTo()) { &nbsp;-&nbsp;{{ connectorVersionTo() }} }
+                </span>
+              </div>
+            }
+            @if (!isExistingConnector && currentMidpointVersion()) {
+              <div class="review-detail-row">
+                <span class="review-detail-label">{{ connectorName() }} supports midPoint:</span>
+                <span class="review-detail-value">
+                  {{ currentMidpointVersion()?.version }}
+                  @if (connectorMidpointMaxVersionId()) { &nbsp;-&nbsp;{{ getMidpointVersionLabel(connectorMidpointMaxVersionId()) }} } @else { or newer }
                 </span>
               </div>
             }

@@ -513,9 +513,25 @@ export class ApplicationDetail implements OnInit, OnDestroy {
   /** Chip label: fully qualified class name plus the connector version, e.g. "…CsvConnector v2.9". */
   protected connectorChipLabel(c: IncludedConnector): string {
     const name = c.className || c.displayName || '';
-    if (!c.version) return name;
-    const version = c.version.toLowerCase().startsWith('v') ? c.version : 'v' + c.version;
+    const shown = this.versionOnFilteredMidpoint(c.versionByMidpoint) ?? c.version;
+    if (!shown) return name;
+    const version = shown.toLowerCase().startsWith('v') ? shown : 'v' + shown;
     return `${name} ${version}`;
+  }
+
+  /**
+   * The one midPoint version the filter is set to, or null when it is set to none or several: the
+   * connector versions shown and downloaded are then the newest ones.
+   */
+  protected readonly filteredMidpointVersionId = computed<number | null>(() => {
+    const selected = this.filterState().midpointVersions;
+    return selected.length === 1 ? selected[0] : null;
+  });
+
+  /** The connector version used on the filtered midPoint version, if the filter names exactly one. */
+  private versionOnFilteredMidpoint(byMidpoint: Record<string, string> | null | undefined): string | null {
+    const id = this.filteredMidpointVersionId();
+    return id != null ? byMidpoint?.[String(id)] ?? null : null;
   }
 
   protected getRequestGlobalCaps(): string[] {
@@ -1021,7 +1037,7 @@ export class ApplicationDetail implements OnInit, OnDestroy {
       this.downloadInfoFileSize.set(null);
       this.isDownloadPreparing.set(true);
       this.isDownloadInfoOpen.set(true);
-      this.applicationService.downloadBundle(methodId, revision ?? '').subscribe({
+      this.applicationService.downloadBundle(methodId, revision ?? '', this.filteredMidpointVersionId()).subscribe({
         next: (result) => {
           if (result.warning) {
             this.toastService.show(
@@ -1151,13 +1167,11 @@ export class ApplicationDetail implements OnInit, OnDestroy {
       );
     }
 
+    // A method runs on a midPoint version when its range covers it and every connector has a version
+    // for it; the backend works that out (supportedMidpointVersionIds).
     if (filters.midpointVersions.length > 0) {
       filteredVersions = filteredVersions.filter(method =>
-        filters.midpointVersions.some(selectedId => {
-          const min = method.midpointMinVersionId;
-          const max = method.midpointMaxVersionId;
-          return (min === null || min <= selectedId) && (max === null || max >= selectedId);
-        })
+        filters.midpointVersions.some(selectedId => (method.supportedMidpointVersionIds ?? []).includes(selectedId))
       );
     }
 

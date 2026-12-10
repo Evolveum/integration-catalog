@@ -1,6 +1,7 @@
 import { Maintainer } from './maintainer.model';
 
 import { ConnectorTag } from './connector-tag.model';
+import { ConnectorVersionMidpoint } from './implementation-list-item.model';
 
 export interface CatalogConnectorObjectClassCapability {
   objectName: string;          // conn_version_capability.object_class
@@ -30,4 +31,5 @@ export interface CatalogConnector {
   className: string;         // connector.fully_qualified_class_name
   objectClassCapabilities: CatalogConnectorObjectClassCapability[]; // conn_version_capability + items
   tags: ConnectorTag[];      // connector_connector_tag + connector_tag
+  versionMidpointRanges: ConnectorVersionMidpoint[]; // every built version, newest first, with its midPoint range
 }

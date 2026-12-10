@@ -94,6 +94,8 @@ export interface UploadConnectorData {
   // connector.id — link a connector already published in the catalog instead of creating one. Every
   // field above is ignored then, which matches the form disabling them all for an existing connector.
   existingConnectorId: number | null;
+  // connector_version.midpoint_maxversion of a new connector (null = no limit); its start is the current midPoint
+  midpointMaxVersion?: number | null;
 }
 
 /**

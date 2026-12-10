@@ -55,6 +55,58 @@
               </div>
             </div>
 
+            <!-- Supported midPoint versions of the connector version this method links -->
+            <div class="mb-3" data-testid="edit-connector-midpoint">
+              <label class="form-label form-label-upload">
+                Supported midPoint versions
+                <button type="button" class="btn btn-link p-0 ms-1 btn-info-icon" title="The midPoint versions this version of the connector works with.&#013;A new connector version often supports only the newest midPoint.">
+                  <i class="fa-solid fa-circle-info info-icon-sm"></i>
+                </button>
+              </label>
+              @if (newVersion()) {
+                <div class="d-flex align-items-center gap-2 mb-2" data-testid="edit-connector-midpoint-new">
+                  <select data-testid="edit-connector-midpoint-new-from" class="form-select form-select-sm w-auto"
+                          [ngModel]="newVersionMin()" (ngModelChange)="newVersionMin.set($event)">
+                    <option [ngValue]="null" disabled>From *</option>
+                    @for (v of midpointVersionsNewestFirst(); track v.id) {
+                      <option [ngValue]="v.id">{{ v.version }}</option>
+                    }
+                  </select>
+                  <select data-testid="edit-connector-midpoint-new-to" class="form-select form-select-sm w-auto"
+                          [ngModel]="newVersionMax()" (ngModelChange)="newVersionMax.set($event)">
+                    <option [ngValue]="null">No limit</option>
+                    @for (v of midpointVersionsNewestFirst(); track v.id) {
+                      <option [ngValue]="v.id">{{ v.version }}</option>
+                    }
+                  </select>
+                </div>
+              } @else if (linkedVersionRange(); as r) {
+                <div class="d-flex align-items-center gap-2 mb-2" data-testid="edit-connector-midpoint-row">
+                  <select class="form-select form-select-sm w-auto" data-testid="edit-connector-midpoint-from"
+                          [ngModel]="r.midpointMinVersion" (ngModelChange)="setVersionRange(r.version, 'min', $event)">
+                    <option [ngValue]="null">No limit</option>
+                    @for (v of midpointVersionsNewestFirst(); track v.id) {
+                      <option [ngValue]="v.id">{{ v.version }}</option>
+                    }
+                  </select>
+                  <select class="form-select form-select-sm w-auto" data-testid="edit-connector-midpoint-to"
+                          [ngModel]="r.midpointMaxVersion" (ngModelChange)="setVersionRange(r.version, 'max', $event)">
+                    <option [ngValue]="null">No limit</option>
+                    @for (v of midpointVersionsNewestFirst(); track v.id) {
+                      <option [ngValue]="v.id">{{ v.version }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              @if (isNewVersionRangeMissing()) {
+                <div class="field-error" data-testid="edit-connector-midpoint-missing">Choose the midPoint version the new connector version {{ newVersion() }} supports from.</div>
+              } @else if (invalidRangeVersions().length > 0) {
+                <div class="field-error">Invalid range: "to" cannot be lower than "from".</div>
+              } @else if (fitsNoMethodVersion()) {
+                <div class="field-error" data-testid="edit-connector-midpoint-no-overlap">No version of this connector works with the midPoint versions this integration method supports.</div>
+              }
+            </div>
+
             <!-- Maintainer -->
             <div class="mb-3">
               <label class="form-label form-label-upload">

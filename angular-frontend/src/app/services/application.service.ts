@@ -15,7 +15,7 @@ import { MidpointVersion } from '../models/application-detail.model';
 import { ApplicationDetail, ApplicationTag, IntegrationMethodObjectCapabilities, IntegrationMethodTier } from '../models/application-detail.model';
 import { SupportTier } from '../core/support-tier';
 import { CategoryCount } from '../models/category-count.model';
-import { ImplementationListItem } from '../models/implementation-list-item.model';
+import { ConnectorVersionMidpoint, ImplementationListItem } from '../models/implementation-list-item.model';
 import { CatalogConnector } from '../models/catalog-connector.model';
 import { IntegrationRequest, UploadConnectorPayload } from '../models/request.model';
 import { environment } from '../../environments/environment';
@@ -187,11 +187,13 @@ export class ApplicationService {
    * Downloads the integration-method bundle ZIP and triggers a browser save.
    * Emits the saved file name and size (for the post-download help modal) plus the value of the
    * `X-Bundle-Warning` response header (or `null`) so callers can notify the user when the
-   * connector build file could not be included.
+   * connector build file could not be included. With a midPoint version, each connector comes in the
+   * version that works with it.
    */
-  downloadBundle(methodId: string, revision: string): Observable<BundleDownloadResult> {
+  downloadBundle(methodId: string, revision: string, midpointVersionId: number | null = null): Observable<BundleDownloadResult> {
     const url = `${environment.apiUrl}/integration-method/${methodId}/${encodeURIComponent(revision)}/bundle`;
-    return this.http.get(url, { observe: 'response', responseType: 'blob' }).pipe(
+    const params = midpointVersionId != null ? new HttpParams().set('midpointVersion', midpointVersionId) : undefined;
+    return this.http.get(url, { observe: 'response', responseType: 'blob', params }).pipe(
       map((response: HttpResponse<Blob>) => {
         const fileName = this.parseContentDispositionFileName(response.headers.get('Content-Disposition')) ?? 'bundle.zip';
         if (response.body) {
@@ -371,6 +373,7 @@ export class ApplicationService {
       gitCloneUrl: string | null; buildFramework: string | null;
       pathToProject: string | null; className: string | null; bundleDisplayName: string | null;
       commitTag: string | null; version: string | null; baseVersion: string | null;
+      midpointRanges: ConnectorVersionMidpoint[];
       connectorCapabilities: { objectClass: string; capabilityNames: string[]; resourceWide: boolean }[];
     }
   ): Observable<void> {

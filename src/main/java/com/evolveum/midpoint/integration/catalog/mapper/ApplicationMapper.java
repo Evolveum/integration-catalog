@@ -17,6 +17,7 @@ import com.evolveum.midpoint.integration.catalog.repository.VoteRepository;
 import com.evolveum.midpoint.integration.catalog.service.AuthService;
 import com.evolveum.midpoint.integration.catalog.service.OwnershipService;
 import com.evolveum.midpoint.integration.catalog.util.ConnectorVersions;
+import com.evolveum.midpoint.integration.catalog.util.MidpointRanges;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
@@ -98,6 +99,7 @@ public class ApplicationMapper {
      */
     public List<IntegrationMethodDto> mapIntegrationMethods(List<IntegrationMethod> methods, String viewer) {
         List<Capability> offered = capabilityRepository.findByOfferedForMethodTrueOrderByDisplayOrderAsc();
+        List<Integer> allMidpointIds = allMidpointVersionIds();
         return methods.stream()
                 .map(method -> {
                     List<String> capabilities = collectCapabilities(method);
@@ -106,6 +108,8 @@ public class ApplicationMapper {
 
                     // Connector info from first linked connector
                     String connectorVersion = null;
+                    Map<Integer, String> connectorVersionByMidpoint = Map.of();
+                    List<Integer> supportedMidpointIds = supportedMidpointVersionIds(method, allMidpointIds);
                     String framework = null;
                     String connectorDisplayName = null;
                     String downloadLink = null;
@@ -123,6 +127,7 @@ public class ApplicationMapper {
                             }
                             Optional<ConnectorVersion> used = ConnectorVersions.used(link);
                             connectorVersion = used.map(ConnectorVersions::versionOf).orElse(null);
+                            connectorVersionByMidpoint = versionByMidpoint(link, supportedMidpointIds);
                             ConnectorBundleVersion usedCbv = used.map(ConnectorVersion::getConnectorBundleVersion)
                                     .orElse(null);
                             if (usedCbv != null) {
@@ -142,7 +147,8 @@ public class ApplicationMapper {
                                     l.getConnector().getDisplayName(),
                                     ConnectorVersions.used(l).map(ConnectorVersions::versionOf).orElse(null),
                                     l.getConnector().getDescription(),
-                                    mapConnectorTags(l.getConnector())))
+                                    mapConnectorTags(l.getConnector()),
+                                    versionByMidpoint(l, supportedMidpointIds)))
                             .toList();
 
                     List<String> integMethodTypes = method.getIntegMethodTypes().stream()
@@ -202,10 +208,51 @@ public class ApplicationMapper {
                             supportTicketId,
                             supportTicketUrl,
                             method.supportTier(),
-                            !method.linkedConnectors().isEmpty()
+                            !method.linkedConnectors().isEmpty(),
+                            supportedMidpointIds,
+                            connectorVersionByMidpoint
                     );
                 })
                 .toList();
+    }
+
+    private List<Integer> allMidpointVersionIds() {
+        return midpointVersionRepository.findAll().stream().map(MidpointVersion::getId).sorted().toList();
+    }
+
+    /**
+     * The midPoint versions a method runs on, in release order: those in its own range for which every
+     * linked connector has a version. A connector without any built version does not narrow it, as
+     * there is nothing to tell which midPoint it works with. A range entered backwards is read the
+     * right way round, as the catalog always has.
+     */
+    public static List<Integer> supportedMidpointVersionIds(IntegrationMethod method, List<Integer> allIds) {
+        Integer min = method.getMidpointMinVersionId();
+        Integer max = method.getMidpointMaxVersionId();
+        if (min != null && max != null && min > max) {
+            Integer swap = min;
+            min = max;
+            max = swap;
+        }
+        Integer lo = min;
+        Integer hi = max;
+        List<IntegrationMethodConnector> links = method.getConnectors() == null ? List.of()
+                : method.getConnectors().stream()
+                .filter(l -> l.getConnector() != null && ConnectorVersions.used(l).isPresent())
+                .toList();
+        return allIds.stream()
+                .filter(id -> MidpointRanges.covers(lo, hi, id))
+                .filter(id -> links.stream().allMatch(l -> ConnectorVersions.used(l, id).isPresent()))
+                .toList();
+    }
+
+    /** The version of the link's connector the method uses on each of the midPoint versions. */
+    private static Map<Integer, String> versionByMidpoint(IntegrationMethodConnector link, List<Integer> midpointIds) {
+        Map<Integer, String> versions = new LinkedHashMap<>();
+        for (Integer id : midpointIds) {
+            ConnectorVersions.used(link, id).map(ConnectorVersions::versionOf).ifPresent(v -> versions.put(id, v));
+        }
+        return versions;
     }
 
     /**
@@ -415,51 +462,29 @@ public class ApplicationMapper {
 
         List<String> frameworks = extractFrameworks(app);
 
+        // The midPoint versions some ACTIVE method runs on, connectors included.
         List<String> midpointVersions = new ArrayList<>();
-        if (app.getIntegrationMethods() != null) {
-            List<Integer> allVersionIds = midpointVersionRepository.findAll().stream()
-                    .map(MidpointVersion::getId)
-                    .sorted()
-                    .toList();
-            if (!allVersionIds.isEmpty()) {
-                int globalMin = allVersionIds.get(0);
-                int globalMax = allVersionIds.get(allVersionIds.size() - 1);
-                Set<Integer> coveredIds = new TreeSet<>();
-                for (IntegrationMethod method : app.getIntegrationMethods()) {
-                    if (LifecycleType.ACTIVE != method.getLifecycleState()) {
-                        continue;
-                    }
-                    Integer min = method.getMidpointMinVersionId();
-                    Integer max = method.getMidpointMaxVersionId();
-                    int lo = (min != null) ? min : globalMin;
-                    int hi = (max != null) ? max : globalMax;
-                    if (lo > hi) {
-                        int tmp = lo; lo = hi; hi = tmp;
-                    }
-                    for (Integer vid : allVersionIds) {
-                        if (vid >= lo && vid <= hi) {
-                            coveredIds.add(vid);
-                        }
-                    }
-                }
-                for (Integer id : coveredIds) {
-                    midpointVersions.add(String.valueOf(id));
-                }
-            }
-        }
-
-        // The versions the app's methods start at; when the user filters by a midPoint version the app
-        // doesn't run on, the catalog shows "Available since" with the earliest of these above it.
+        // The first midPoint version each ACTIVE method runs on; when the user filters by a midPoint
+        // version the app doesn't run on, the catalog shows "Available since" with the earliest of these.
         List<String> sinceMidpointVersions = null;
         if (app.getIntegrationMethods() != null) {
-            sinceMidpointVersions = app.getIntegrationMethods().stream()
-                    .filter(m -> LifecycleType.ACTIVE == m.getLifecycleState())
-                    .map(IntegrationMethod::getMidpointMinVersionId)
-                    .filter(Objects::nonNull)
-                    .distinct()
-                    .sorted()
-                    .map(String::valueOf)
-                    .toList();
+            List<Integer> allVersionIds = allMidpointVersionIds();
+            Set<Integer> coveredIds = new TreeSet<>();
+            Set<Integer> sinceIds = new TreeSet<>();
+            for (IntegrationMethod method : app.getIntegrationMethods()) {
+                if (LifecycleType.ACTIVE != method.getLifecycleState()) {
+                    continue;
+                }
+                List<Integer> supported = supportedMidpointVersionIds(method, allVersionIds);
+                coveredIds.addAll(supported);
+                if (!supported.isEmpty()) {
+                    sinceIds.add(supported.get(0));
+                }
+            }
+            for (Integer id : coveredIds) {
+                midpointVersions.add(String.valueOf(id));
+            }
+            sinceMidpointVersions = sinceIds.stream().map(String::valueOf).toList();
             if (sinceMidpointVersions.isEmpty()) {
                 sinceMidpointVersions = null;
             }
@@ -565,9 +590,11 @@ public class ApplicationMapper {
         boolean initialVersion = true;
         List<ObjectClassCapabilityDto> objectClassCapabilities = List.of();
         List<ConnectorTagDto> connectorTags = List.of();
+        List<ConnectorVersionMidpointDto> versionMidpointRanges = List.of();
 
         if (connector != null) {
             connectorId = connector.getId();
+            versionMidpointRanges = versionMidpointRanges(connector);
             className = connector.getFullyQualifiedClassName();
             maintainer = connector.getMaintainer();
             connectorDescription = connector.getDescription();
@@ -632,8 +659,20 @@ public class ApplicationMapper {
                 connectorMaxVersion,
                 initialVersion,
                 connectorTags,
-                artifactUrl
+                artifactUrl,
+                versionMidpointRanges
         );
+    }
+
+    /** Every built version of the connector, newest first, with the midPoint versions it works with. */
+    public static List<ConnectorVersionMidpointDto> versionMidpointRanges(Connector connector) {
+        Map<String, ConnectorVersionMidpointDto> byVersion = new LinkedHashMap<>();
+        connector.getConnectorVersions().stream()
+                .filter(cv -> cv.getConnectorBundleVersion() != null)
+                .sorted(Comparator.comparing(ConnectorVersions::versionOf, ConnectorVersions::compare).reversed())
+                .forEach(cv -> byVersion.putIfAbsent(ConnectorVersions.versionOf(cv), new ConnectorVersionMidpointDto(
+                        ConnectorVersions.versionOf(cv), cv.getMidpointMinVersionId(), cv.getMidpointMaxVersionId())));
+        return List.copyOf(byVersion.values());
     }
 
     public List<ConnectorTagDto> mapConnectorTags(Connector connector) {
