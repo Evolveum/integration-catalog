@@ -16,6 +16,7 @@
     [excludedConnectorIds]="linkedConnectorIds()"
     [methodMidpointMin]="midpointMinVersionId()"
     [methodMidpointMax]="midpointMaxVersionId()"
+    [midpointVersions]="midpointVersions()"
     (close)="closeAddConnector()"
     (saved)="onConnectorSaved($event)"
     (staged)="onConnectorStaged($event)">
@@ -255,7 +256,7 @@
       <div class="edit-connectors-section">
         <div class="edit-connectors-header">
           <span class="edit-connectors-title">CONNECTORS</span>
-          <button type="button" class="btn btn-sm edit-add-connector-btn"
+          <button data-testid="edit-add-connector" type="button" class="btn btn-sm edit-add-connector-btn"
                   (click)="openAddConnector()">
             <i class="fa-solid fa-plus me-1"></i>Add new connector
           </button>

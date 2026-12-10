@@ -35,5 +35,6 @@ public record AddConnectorDto(
         Integer midpointMaxVersion,                                  // integration_method.midpoint_maxversion
         String connectorVersionFrom,                                 // integration_method_connector.connector_minversion
         String connectorVersionTo,                                   // integration_method_connector.connector_maxversion
+        Integer connectorMidpointMaxVersion,                         // connector_version.midpoint_maxversion of a new connector; its min is the current midPoint
         List<IntegrationMethodCapabilityGroupDto> connectorCapabilities // conn_version_capability + items
 ) {}

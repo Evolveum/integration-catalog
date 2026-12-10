@@ -302,9 +302,9 @@ public class ConnectorUploadService {
     }
 
     /**
-     * A connector uploaded with a new method supports the current midPoint version on (falling back to the
-     * method's start while no version is marked current), up to {@code max}; the range has to share a
-     * midPoint version with the method's.
+     * A new connector, published with a method or added to one in the edit form, supports the current
+     * midPoint version on (falling back to the method's start while no version is marked current), up to
+     * {@code max}; the range has to share a midPoint version with the method's.
      */
     private void setNewConnectorMidpointRange(IntegrationMethod method, ConnectorVersion cv, Integer max) {
         Integer min = midpointVersionRepository.findFirstByIsCurrentTrue()
@@ -317,11 +317,6 @@ public class ConnectorUploadService {
         }
         cv.setMidpointMinVersionId(min);
         cv.setMidpointMaxVersionId(max);
-    }
-
-    private static void takeMidpointRangeOf(IntegrationMethod method, ConnectorVersion cv) {
-        cv.setMidpointMinVersionId(method.getMidpointMinVersionId());
-        cv.setMidpointMaxVersionId(method.getMidpointMaxVersionId());
     }
 
     /**
@@ -1022,7 +1017,7 @@ public class ConnectorUploadService {
             target = source;
         }
 
-        // Before the connector: a new one takes this range, an existing one is checked against it.
+        // Before the connector: whether it is new or existing, it is checked against this range.
         if (dto.midpointMinVersion() != null) {
             target.setMidpointMinVersionId(dto.midpointMinVersion());
         }
@@ -1074,7 +1069,7 @@ public class ConnectorUploadService {
             connectorRepository.save(connector);
 
             ConnectorVersion connectorVersion = createConnectorVersion(connDto, connector, bundleVersion, username);
-            takeMidpointRangeOf(target, connectorVersion);
+            setNewConnectorMidpointRange(target, connectorVersion, dto.connectorMidpointMaxVersion());
             connectorVersionRepository.save(connectorVersion);
 
             connectorMinVersion = firstNonBlank(dto.connectorVersionFrom(), versionKeyOf(connectorVersion), DEFAULT_REVISION);

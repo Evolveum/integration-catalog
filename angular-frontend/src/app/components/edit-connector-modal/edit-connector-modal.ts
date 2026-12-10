@@ -109,6 +109,16 @@ export class EditConnectorModal implements OnInit {
     if (!typed || typed === this.loadedVersion.trim()) return null;
     return this.versionRanges().some(r => r.version === typed) ? null : typed;
   });
+  /**
+   * The range of the version this method links, the one shown: the typed version, else the loaded one.
+   * Undefined for a new version (it has its own inputs) and for a version not built yet.
+   */
+  protected readonly linkedVersionRange = computed<ConnectorVersionMidpoint | undefined>(() => {
+    if (this.newVersion()) return undefined;
+    const linked = this.connectorVersion().trim() || this.loadedVersion.trim();
+    return this.versionRanges().find(r => r.version === linked);
+  });
+  /** Every version's range is still sent: the others unchanged, so the overlap checks see them all. */
   private readonly sentRanges = computed<ConnectorVersionMidpoint[]>(() => {
     const ranges = [...this.versionRanges()];
     const added = this.newVersion();

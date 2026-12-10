@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Every connector version has its own midPoint range. A new connector starts at the current midPoint
  * version (locked in the wizard); a newer version added in the edit works only with newer midPoint
- * versions, and the filter on the application page then shows each midPoint version the connector
+ * versions (the edit shows only the linked version's range), and the filter on the application page then shows each midPoint version the connector
  * version that works with it. A connector without a version for the midPoint versions a new method
  * states cannot be picked for it. Expects 4.10 to be the current midPoint version, as the seed has it.
  */
@@ -34,6 +34,7 @@ class ConnectorMidpointVersionFlowTest extends AbstractGuiTest {
     private final String methodName = "e2e_" + runId + "_midpoint_method";
     private final String refusedMethodName = "e2e_" + runId + "_refused_method";
     private final String connectorName = "e2e_" + runId + "_midpoint_connector";
+    private final String addedConnectorName = "e2e_" + runId + "_added_connector";
 
     @Test
     void connectorVersionsCarryTheirOwnMidpointRange() {
@@ -62,10 +63,10 @@ class ConnectorMidpointVersionFlowTest extends AbstractGuiTest {
         queue.approve(row, buildInfo("1.0.0"));
         openPublishedVersion(application, applicationUrl, "v1").expectConnectorMidpointRange("4.10 or newer");
 
-        // 2.0.0 works only from midPoint 4.11 on, so 1.0.0 is capped at 4.10.
+        // 2.0.0 works only from midPoint 4.11 on; 1.0.0 keeps its 4.10 and newer.
         openPublishedVersion(application, applicationUrl, "v1");
         editForm.openFromMethodDetail("1.0");
-        editForm.changeConnectorVersion("2.0.0", "4.11", "1.0.0", "4.10");
+        editForm.changeConnectorVersion("2.0.0", "4.11");
         editForm.saveAsNewVersion();
         header.openApprovalQueue();
         row = queue.findAwaitingRow(methodName, "v2");
@@ -73,8 +74,7 @@ class ConnectorMidpointVersionFlowTest extends AbstractGuiTest {
         queue.approve(row, buildInfo("2.0.0"));
         openPublishedVersion(application, applicationUrl, "v2").expectConnectorMidpointRange("4.11 or newer");
 
-        // Filtered by a midPoint version, the methods list the connector version that works with it
-        // (4.11 no longer showing 1.0.0 also proves its range was capped at 4.10).
+        // Filtered by a midPoint version, the methods list the newest connector version that works with it.
         application.open(applicationUrl);
         application.toggleMidpointFilter("4.10");
         application.expectConnectorShown(CONNECTOR_CLASS + " v1.0.0");
@@ -93,6 +93,13 @@ class ConnectorMidpointVersionFlowTest extends AbstractGuiTest {
         wizard.defineMethod(refusedMethodName);
         wizard.selectExistingConnector(connectorName);
         wizard.expectMidpointRangeRefusedForConnector("1.0.0", "4.2", "4.3");
+
+        // A connector added in the edit form starts at the current midPoint version too, so ending the
+        // method before it leaves the new connector out. Nothing is saved.
+        openPublishedVersion(application, applicationUrl, "v2");
+        editForm.openFromMethodDetail("2.0");
+        editForm.addNewConnector(addedConnectorName, "3.0.0", CONNECTOR_CLASS + "Added", CURRENT_MIDPOINT);
+        editForm.expectMidpointRangeRefusedFor("4.9", addedConnectorName);
     }
 
     private ApprovalQueue.ManualBuildInfo buildInfo(String connectorVersion) {

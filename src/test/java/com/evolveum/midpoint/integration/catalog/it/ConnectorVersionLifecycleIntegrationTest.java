@@ -185,7 +185,46 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
                 .containsExactly("1.0.0 " + oldest + "-" + (newest - 1), "1.1.0 " + newest + "-null");
     }
 
+    @Test
+    void aConnectorAddedInTheEditStartsAtTheCurrentMidpointVersion() throws Exception {
+        Integer current = jdbc.queryForObject("select id from midpoint_version where is_current", Integer.class);
+        Integer newest = jdbc.queryForObject("select max(id) from midpoint_version", Integer.class);
+        Published im = publishAndApprove("1.0.0");
+        int original = connectorOf(im.methodId(), "1.0");
+        String revision = editMethod(im, "1.0", true);
+
+        // Its own end is kept; the start is the current midPoint version, whatever the method's is.
+        addNewConnector(im.methodId(), revision, newest).andExpect(status().isOk());
+        int added = jdbc.queryForObject("""
+                select connector_id from integration_method_connector
+                where integ_method_id = ? and integ_method_revision = ? and connector_id <> ?""",
+                Integer.class, im.methodId(), revision, original);
+        bundleIds.add(bundleOf(added));
+        assertThat(midpointRangesOf(added)).containsExactly("2.0.0 " + current + "-" + newest);
+
+        // A method that ends before the current midPoint version cannot get a new connector.
+        jdbc.update("update integration_method set midpoint_maxversion = ? where id = ? and revision = ?",
+                current - 1, im.methodId(), revision);
+        addNewConnector(im.methodId(), revision, null).andExpect(status().isConflict());
+    }
+
     // ── Flow steps, as the UI sends them ────────────────────────────────────────────────────────
+
+    /** A brand-new connector from the edit form's "Add new connector", ending at {@code midpointMax}. */
+    private ResultActions addNewConnector(UUID methodId, String revision, Integer midpointMax) throws Exception {
+        String body = """
+                {"existingConnectorId": null, "displayName": "IT added connector", "description": "IT",
+                 "maintainer": {"category": "COMMUNITY"}, "framework": "JAVA_BASED", "license": "APACHE_2",
+                 "projectHomepage": null, "gitCloneUrl": "%s", "buildFramework": "MAVEN", "pathToProject": null,
+                 "className": "com.example.it.AddedConnector", "bundleDisplayName": null, "version": "2.0.0",
+                 "commitTag": "v2", "midpointMinVersion": null, "midpointMaxVersion": null,
+                 "connectorVersionFrom": null, "connectorVersionTo": null,
+                 "connectorMidpointMaxVersion": %s, "connectorCapabilities": []}
+                """.formatted(GIT_CLONE_URL, midpointMax);
+        return mockMvc.perform(post("/api/integration-method/{id}/{rev}/connectors", methodId, revision)
+                .with(SUPERUSER).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
 
     private record Published(UUID applicationId, UUID methodId, String bundleName) {
     }

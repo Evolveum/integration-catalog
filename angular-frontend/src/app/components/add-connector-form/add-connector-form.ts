@@ -22,7 +22,8 @@ import { ConnectorTag, isObsoleteConnector } from '../../models/connector-tag.mo
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownEditor } from '../markdown-editor/markdown-editor';
 import { MarkdownPipe } from '../../core/markdown.pipe';
-import { connectorFitsMidpointRange } from '../../core/midpoint-range';
+import { connectorFitsMidpointRange, midpointRangesOverlap } from '../../core/midpoint-range';
+import { MidpointVersion } from '../../models/application-detail.model';
 import { BackdropCloseDirective } from '../../directives/backdrop-close.directive';
 import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
 
@@ -48,6 +49,8 @@ export interface AddConnectorPayload {
   midpointMaxVersion: number | null;
   connectorVersionFrom: string | null;
   connectorVersionTo: string | null;
+  // connector_version.midpoint_maxversion of a new connector (null = no limit); it starts at the current midPoint
+  connectorMidpointMaxVersion: number | null;
   connectorCapabilities: { objectClass: string; capabilityNames: string[]; resourceWide: boolean }[];
 }
 
@@ -84,6 +87,8 @@ export class AddConnectorForm implements OnInit {
   /** The method's midPoint range as the edit form has it: a picked connector needs a version for it. */
   readonly methodMidpointMin = input<number | null>(null);
   readonly methodMidpointMax = input<number | null>(null);
+  /** Every midPoint version, oldest first. */
+  readonly midpointVersions = input<MidpointVersion[]>([]);
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<string>();
   @Output() staged = new EventEmitter<StagedConnector>();
@@ -187,8 +192,25 @@ export class AddConnectorForm implements OnInit {
     return name.includes('/') || name.includes('\\') || name.includes(' ') || !name.includes('.');
   });
 
+  // ── A new connector's own midPoint range ──────────────────
+  /** The midPoint version marked current: where a new connector's range starts, fixed. */
+  protected readonly currentMidpointVersion = computed(() => this.midpointVersions().find(v => v.isCurrent) ?? null);
+  /** The end of a new connector's range; null = no limit. */
+  protected readonly connectorMidpointMaxVersionId = signal<number | null>(null);
+  /** The current midPoint version and the newer ones, newest first: the only ends the range can have. */
+  protected readonly connectorMidpointMaxOptions = computed(() => {
+    const current = this.currentMidpointVersion();
+    return [...this.midpointVersions()].reverse().filter(v => !current || v.id >= current.id);
+  });
+  /** A new connector starts at the current midPoint version, so the method has to support some version from there on. */
+  protected readonly isNewConnectorOutsideMidpointRange = computed(() => !this.selectedCatalogConnector()
+    && this.methodMidpointMin() !== null
+    && !midpointRangesOverlap(this.methodMidpointMin(), this.methodMidpointMax(),
+      this.currentMidpointVersion()?.id ?? null, this.connectorMidpointMaxVersionId()));
+
   protected readonly isStep2Valid = computed(() => {
     if (this.selectedCatalogConnector()) return true;
+    if (this.isNewConnectorOutsideMidpointRange()) return false;
     const base = !!this.connectorName().trim()
       && !!this.connectorVersion().trim()
       && !!this.connectorMaintainer()
@@ -414,6 +436,7 @@ export class AddConnectorForm implements OnInit {
       midpointMaxVersion: null,
       connectorVersionFrom: null,
       connectorVersionTo: null,
+      connectorMidpointMaxVersion: cc ? null : this.connectorMidpointMaxVersionId(),
       connectorCapabilities: this.connectorCapabilities().map(g => ({
         objectClass: g.objectClass,
         capabilityNames: g.capabilityNames,

@@ -29,7 +29,7 @@ import { hasLogoDetail, IntegrationMethodObjectCapabilities, MidpointVersion, Ob
 import { formatCapabilityLabel } from '../../core/capability-label';
 import { showErrorPage } from '../../core/error-page';
 import { LIMITATIONS_MAX } from '../../core/integration-method-limits';
-import { connectorFitsMidpointRange } from '../../core/midpoint-range';
+import { connectorFitsMidpointRange, midpointRangesOverlap } from '../../core/midpoint-range';
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownPipe } from '../../core/markdown.pipe';
 import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
@@ -119,9 +119,17 @@ export class EditUpgradeForm implements OnInit, OnDestroy {
     && this.connectorsOutsideMidpointRange().length === 0
   );
   /** The connectors, staged edits included, none of whose versions works with the method's midPoint range. */
-  protected readonly connectorsOutsideMidpointRange = computed(() => this.displayConnectors()
-    .filter(c => !connectorFitsMidpointRange(this.midpointMinVersionId(), this.midpointMaxVersionId(), c.versionMidpointRanges))
-    .map(c => c.connectorDisplayName || c.name || 'a connector'));
+  protected readonly connectorsOutsideMidpointRange = computed(() => [
+    ...this.displayConnectors()
+      .filter(c => !connectorFitsMidpointRange(this.midpointMinVersionId(), this.midpointMaxVersionId(), c.versionMidpointRanges))
+      .map(c => c.connectorDisplayName || c.name || 'a connector'),
+    // A staged new connector starts at the current midPoint version and ends where its form said.
+    ...this.stagedConnectors()
+      .filter(sc => sc.payload.existingConnectorId == null && !midpointRangesOverlap(
+        this.midpointMinVersionId(), this.midpointMaxVersionId(),
+        this.midpointVersions().find(v => v.isCurrent)?.id ?? null, sc.payload.connectorMidpointMaxVersion))
+      .map(sc => sc.displayName || 'a new connector')
+  ]);
 
   // Tutorial content
   protected readonly methodTutorial = signal<string>('');
