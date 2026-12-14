@@ -277,6 +277,17 @@ public class IntegrationMethodController {
                 viewer(authentication)));
     }
 
+    @Operation(summary = "List the midPoint versions an integration method revision runs on",
+            description = "midpoint_version ids, oldest first; the bundle download can be built for each of them.")
+    @GetMapping("/midpoint-versions")
+    public ResponseEntity<List<Integer>> getSupportedMidpointVersions(
+            @PathVariable UUID methodId,
+            @PathVariable String revision,
+            Authentication authentication) {
+        return ResponseEntity.ok(applicationService.getSupportedMidpointVersionIds(methodId, revision,
+                viewer(authentication)));
+    }
+
     @Operation(summary = "Update a connector of an integration method revision",
             description = "Replaces the fields of an existing connector (and its bundle / latest version) in place.")
     @ApiResponses(value = {

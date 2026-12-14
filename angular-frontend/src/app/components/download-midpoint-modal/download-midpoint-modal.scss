@@ -1,0 +1,66 @@
+/*!
+  Copyright (c) 2010-2026 Evolveum and contributors
+  Licensed under the EUPL-1.2 or later.
+*/
+
+.dl-midpoint-backdrop {
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 1050;
+}
+
+.dl-midpoint-container {
+  z-index: 1055;
+}
+
+.dl-midpoint-dialog {
+  background: #fff;
+  border-radius: 12px;
+  width: 440px;
+  max-width: calc(100vw - 2rem);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+}
+
+.dl-midpoint-header {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #eceef1;
+}
+
+.dl-midpoint-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #1f2733;
+}
+
+.dl-midpoint-close {
+  border: none;
+  background: none;
+  color: #6c757d;
+  font-size: 1.1rem;
+}
+
+.dl-midpoint-body {
+  padding: 1.25rem 1.5rem;
+}
+
+.dl-midpoint-desc {
+  color: #4b5563;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-bottom: 1rem;
+}
+
+.dl-midpoint-footer {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #eceef1;
+}
+
+.dl-midpoint-cancel {
+  border: none;
+  background: none;
+  color: #0d6efd;
+  font-weight: 500;
+  padding: 0;
+
+  &:hover { text-decoration: underline; }
+}

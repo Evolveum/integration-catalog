@@ -23,6 +23,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -163,11 +164,10 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
     void versionChangeNeedsAMidpointRangeAndEachVersionKeepsItsOwn() throws Exception {
         Integer oldest = jdbc.queryForObject("select min(id) from midpoint_version", Integer.class);
         Integer newest = jdbc.queryForObject("select max(id) from midpoint_version", Integer.class);
-        Integer current = jdbc.queryForObject("select id from midpoint_version where is_current", Integer.class);
         Published im = publishAndApprove("1.0.0");
         int original = connectorOf(im.methodId(), "1.0");
-        // A new connector starts at the current midPoint version, not at the method's (oldest) start.
-        assertThat(midpointRangesOf(original)).containsExactly("1.0.0 " + current + "-null");
+        // A new connector takes the method's range: the oldest midPoint version on, no upper limit.
+        assertThat(midpointRangesOf(original)).containsExactly("1.0.0 " + oldest + "-null");
 
         String revision = editMethod(im, "1.0", true);
         sendConnectorEdit(im.methodId(), revision, original, null, "1.1.0", "1.0.0", null)
@@ -183,6 +183,10 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
 
         assertThat(midpointRangesOf(connectorOf(im.methodId(), revision)))
                 .containsExactly("1.0.0 " + oldest + "-" + (newest - 1), "1.1.0 " + newest + "-null");
+
+        // The download can be built for every midPoint version: 1.0.0 serves the older ones, 1.1.0 the newest.
+        List<Integer> all = jdbc.queryForList("select id from midpoint_version order by id", Integer.class);
+        assertThat(supportedMidpointVersions(im.methodId(), revision)).isEqualTo(all.toString().replace(" ", ""));
     }
 
     @Test
@@ -209,6 +213,14 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
     }
 
     // ── Flow steps, as the UI sends them ────────────────────────────────────────────────────────
+
+    /** The ids the download's midPoint version picker offers, as the JSON array the endpoint returns. */
+    private String supportedMidpointVersions(UUID methodId, String revision) throws Exception {
+        return mockMvc.perform(get("/api/integration-method/{id}/{rev}/midpoint-versions", methodId, revision)
+                        .with(SUPERUSER))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
 
     /** A brand-new connector from the edit form's "Add new connector", ending at {@code midpointMax}. */
     private ResultActions addNewConnector(UUID methodId, String revision, Integer midpointMax) throws Exception {

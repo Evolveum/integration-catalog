@@ -363,6 +363,19 @@ public class ApplicationService {
                 connectorVersionFrom, connectorVersionTo);
     }
 
+    /**
+     * The midPoint versions the method runs on, oldest first: the ones its download can be built for,
+     * each connector in the version that works with it. Empty for a method the viewer cannot see.
+     */
+    @Transactional(readOnly = true)
+    public List<Integer> getSupportedMidpointVersionIds(UUID methodId, String revision, String viewer) {
+        return integrationMethodRepository.findById(new IntegrationMethodId(methodId, revision))
+                .filter(method -> authService.canView(viewer, method))
+                .map(method -> ApplicationMapper.supportedMidpointVersionIds(method,
+                        midpointVersionRepository.findAll().stream().map(MidpointVersion::getId).sorted().toList()))
+                .orElseGet(List::of);
+    }
+
     @Transactional(readOnly = true)
     public List<ImplementationListItemDto> getConnectorsForIntegrationMethod(UUID methodId, String revision,
                                                                              String viewer) {

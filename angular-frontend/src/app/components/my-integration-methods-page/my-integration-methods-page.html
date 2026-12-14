@@ -485,6 +485,12 @@
   </app-start-review-modal>
 }
 
+@if (downloadPicker(); as p) {
+  <app-download-midpoint-modal [methodId]="p.id" [revision]="p.revision"
+    (chosen)="onDownloadMidpointChosen($event)" (closed)="downloadPicker.set(null)">
+  </app-download-midpoint-modal>
+}
+
 @if (isDownloadInfoOpen()) {
   <app-download-info-modal
     [fileName]="downloadInfoFileName()"

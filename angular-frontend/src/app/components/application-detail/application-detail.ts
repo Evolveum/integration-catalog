@@ -18,8 +18,11 @@ import { StartReviewModal } from '../start-review-modal/start-review-modal';
 import { ManualFillModal } from '../manual-fill-modal/manual-fill-modal';
 import { ConnectorWithoutDownload } from '../../services/application.service';
 import { DownloadInfoModal } from '../download-info-modal/download-info-modal';
+import { DownloadMidpointModal } from '../download-midpoint-modal/download-midpoint-modal';
 import { EditApplicationModal } from '../edit-application-modal/edit-application-modal';
 import { ToastService } from '../../services/toast.service';
+import { ApplicationsListStateService } from '../../services/applications-list-state.service';
+import { appDetailFilterKey, wantedMidpointVersionIds } from '../../core/wanted-midpoint-versions';
 import { formatCapabilityLabel } from '../../core/capability-label';
 import { showErrorPage } from '../../core/error-page';
 import { MarkdownPipe } from '../../core/markdown.pipe';
@@ -43,7 +46,7 @@ interface MethodGroup {
 
 @Component({
   selector: 'app-application-detail',
-  imports: [CommonModule, PageHeader, ApprovalConfirmModal, StartReviewModal, DownloadInfoModal, EditApplicationModal, ManualFillModal, MarkdownPipe, BackdropCloseDirective,
+  imports: [CommonModule, PageHeader, ApprovalConfirmModal, StartReviewModal, DownloadInfoModal, DownloadMidpointModal, EditApplicationModal, ManualFillModal, MarkdownPipe, BackdropCloseDirective,
     NewTabRouteDirective],
   standalone: true,
   templateUrl: './application-detail.html',
@@ -176,6 +179,7 @@ export class ApplicationDetail implements OnInit, OnDestroy {
   @ViewChild(ApprovalConfirmModal) approvalConfirmModal?: ApprovalConfirmModal;
 
   private readonly pageTitle = inject(PageTitleService);
+  private readonly listState = inject(ApplicationsListStateService);
 
   constructor(
     private route: ActivatedRoute,
@@ -861,10 +865,6 @@ export class ApplicationDetail implements OnInit, OnDestroy {
     this.persistFilters();
   }
 
-  private filterStorageKey(id: string): string {
-    return `app-detail-filters:${id}`;
-  }
-
   /** Persist the current filter selection so it survives navigating into an IM's details and back. */
   private persistFilters(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -876,14 +876,14 @@ export class ApplicationDetail implements OnInit, OnDestroy {
       versionSearchQuery: this.versionSearchQuery()
     };
     try {
-      sessionStorage.setItem(this.filterStorageKey(id), JSON.stringify(payload));
+      sessionStorage.setItem(appDetailFilterKey(id), JSON.stringify(payload));
     } catch { /* storage unavailable — ignore */ }
   }
 
   /** Restore a previously persisted filter selection for this application, if any. */
   private restoreFilters(id: string): void {
     try {
-      const raw = sessionStorage.getItem(this.filterStorageKey(id));
+      const raw = sessionStorage.getItem(appDetailFilterKey(id));
       if (!raw) return;
       const saved = JSON.parse(raw);
       if (saved.filterState) this.filterState.set(saved.filterState);
@@ -1029,7 +1029,27 @@ export class ApplicationDetail implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * The bundle is built for one midPoint version, so every connector comes in the version that works
+   * with it. The filters narrow the choice; one filtered version the method runs on is taken without asking.
+   */
   protected downloadBundle(methodId: string, revision: string | null): void {
+    const appId = this.application()?.id ?? '';
+    this.downloadPicker.set({ id: methodId, revision: revision ?? '', wantedIds: wantedMidpointVersionIds(appId, this.listState) });
+  }
+
+  /** The method whose download waits for a midPoint version to be picked. */
+  protected readonly downloadPicker = signal<{ id: string; revision: string; wantedIds: number[] } | null>(null);
+
+  protected onDownloadMidpointChosen(midpointVersionId: number | null): void {
+    const picked = this.downloadPicker();
+    this.downloadPicker.set(null);
+    if (picked) {
+      this.startDownload(picked.id, picked.revision, midpointVersionId);
+    }
+  }
+
+  private startDownload(methodId: string, revision: string, midpointVersionId: number | null): void {
     const appId = this.application()?.id;
     if (appId) {
       // Open right away: building the bundle can take a while and the click must show a reaction.
@@ -1037,7 +1057,7 @@ export class ApplicationDetail implements OnInit, OnDestroy {
       this.downloadInfoFileSize.set(null);
       this.isDownloadPreparing.set(true);
       this.isDownloadInfoOpen.set(true);
-      this.applicationService.downloadBundle(methodId, revision ?? '', this.filteredMidpointVersionId()).subscribe({
+      this.applicationService.downloadBundle(methodId, revision, midpointVersionId).subscribe({
         next: (result) => {
           if (result.warning) {
             this.toastService.show(

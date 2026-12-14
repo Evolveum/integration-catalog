@@ -649,7 +649,7 @@
                                         <i class="fa-solid fa-pen-to-square"></i>Edit and upgrade
                                       </button>
                                     }
-                                    <button type="button" class="btn btn-im-download" (click)="downloadBundle(version.id, version.revision); $event.stopPropagation()">
+                                    <button data-testid="application-version-download" type="button" class="btn btn-im-download" (click)="downloadBundle(version.id, version.revision); $event.stopPropagation()">
                                       <i class="fa-solid fa-download"></i>Download
                                     </button>
                                   }
@@ -893,6 +893,12 @@
       (confirm)="submitStartReview()"
       (cancel)="closeStartReview()">
     </app-start-review-modal>
+  }
+
+  @if (downloadPicker(); as p) {
+    <app-download-midpoint-modal [methodId]="p.id" [revision]="p.revision" [wantedIds]="p.wantedIds"
+      (chosen)="onDownloadMidpointChosen($event)" (closed)="downloadPicker.set(null)">
+    </app-download-midpoint-modal>
   }
 
   <!-- Post-download help modal (where to copy the connectors in midPoint home) -->

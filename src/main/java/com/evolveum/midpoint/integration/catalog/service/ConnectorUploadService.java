@@ -139,8 +139,8 @@ public class ConnectorUploadService {
             ConnectorVersion connectorVersion = createConnectorVersion(
                     dto.connector(), uploadRes.connector(), bundleVersion, username);
             connectorVersion.setConnector(uploadRes.connector());
-            setNewConnectorMidpointRange(uploadRes.integrationMethod(), connectorVersion,
-                    dto.connector().midpointMaxVersion());
+            // The wizard asks for the method's range only; the connector's first version starts with it.
+            takeMidpointRangeOf(uploadRes.integrationMethod(), connectorVersion);
             connectorVersionKey = versionKeyOf(connectorVersion);
 
             uploadRes.bundle().getConnectors().add(uploadRes.connector());
@@ -301,10 +301,15 @@ public class ConnectorUploadService {
         return bundle;
     }
 
+    private static void takeMidpointRangeOf(IntegrationMethod method, ConnectorVersion cv) {
+        cv.setMidpointMinVersionId(method.getMidpointMinVersionId());
+        cv.setMidpointMaxVersionId(method.getMidpointMaxVersionId());
+    }
+
     /**
-     * A new connector, published with a method or added to one in the edit form, supports the current
-     * midPoint version on (falling back to the method's start while no version is marked current), up to
-     * {@code max}; the range has to share a midPoint version with the method's.
+     * A new connector added to a method in the edit form supports the current midPoint version on (falling
+     * back to the method's start while no version is marked current), up to {@code max}; the range has to
+     * share a midPoint version with the method's.
      */
     private void setNewConnectorMidpointRange(IntegrationMethod method, ConnectorVersion cv, Integer max) {
         Integer min = midpointVersionRepository.findFirstByIsCurrentTrue()
@@ -1050,8 +1055,7 @@ public class ConnectorUploadService {
                     dto.bundleDisplayName(),
                     null,
                     dto.connectorVersionFrom(),
-                    dto.connectorVersionTo(),
-                    null);
+                    dto.connectorVersionTo());
 
             ConnectorBundle bundle = createConnectorBundle(connDto, username);
             connectorBundleRepository.save(bundle);

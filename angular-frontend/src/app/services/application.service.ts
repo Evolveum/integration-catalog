@@ -150,6 +150,12 @@ export class ApplicationService {
     return this.http.get<MidpointVersion[]>(`${environment.apiUrl}/midpoint-versions`);
   }
 
+  /** The midPoint versions (midpoint_version.id) a method revision runs on: what its bundle can be downloaded for. */
+  getSupportedMidpointVersions(methodId: string, revision: string): Observable<number[]> {
+    return this.http.get<number[]>(
+      `${environment.apiUrl}/integration-method/${methodId}/${encodeURIComponent(revision)}/midpoint-versions`);
+  }
+
   getTotalDownloadsCount(): Observable<number> {
     return this.http.get<number>(`${environment.apiUrl}/statistics/downloads-count`);
   }

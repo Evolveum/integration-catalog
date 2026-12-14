@@ -17,6 +17,7 @@ import { ApprovalConfirmModal } from '../approval-confirm-modal/approval-confirm
 import { StartReviewModal } from '../start-review-modal/start-review-modal';
 import { ManualFillModal } from '../manual-fill-modal/manual-fill-modal';
 import { DownloadInfoModal } from '../download-info-modal/download-info-modal';
+import { DownloadMidpointModal } from '../download-midpoint-modal/download-midpoint-modal';
 import { MyIntegrationMethod } from '../../models/my-items.model';
 import {
   MAINTAINER_CATEGORY_LABELS, MaintainerCategory, maintainerFilterOptions, maintainerKey, maintainerLabel
@@ -48,7 +49,7 @@ interface MethodGroup {
   selector: 'app-my-integration-methods-page',
   standalone: true,
   imports: [CommonModule, RouterLink, PageHeader, ApprovalConfirmModal, StartReviewModal, ManualFillModal,
-    DownloadInfoModal, Pager, FilterMenu, NewTabRouteDirective],
+    DownloadInfoModal, DownloadMidpointModal, Pager, FilterMenu, NewTabRouteDirective],
   templateUrl: './my-integration-methods-page.html',
   styleUrls: ['./my-integration-methods-page.scss'],
   host: { '(document:keydown.escape)': 'closeMenu()' }
@@ -540,14 +541,30 @@ export class MyIntegrationMethodsPage {
   protected readonly downloadInfoFileName = signal('');
   protected readonly downloadInfoFileSize = signal<number | null>(null);
 
+  /** The user picks the midPoint version first, so every connector comes in the version that works with it. */
   protected download(revision: MyIntegrationMethod): void {
     this.closeMenu();
+    this.downloadPicker.set({ id: revision.id, revision: revision.revision });
+  }
+
+  /** The method whose download waits for a midPoint version to be picked. */
+  protected readonly downloadPicker = signal<{ id: string; revision: string } | null>(null);
+
+  protected onDownloadMidpointChosen(midpointVersionId: number | null): void {
+    const picked = this.downloadPicker();
+    this.downloadPicker.set(null);
+    if (picked) {
+      this.startDownload(picked.id, picked.revision, midpointVersionId);
+    }
+  }
+
+  private startDownload(methodId: string, revision: string, midpointVersionId: number | null): void {
     // Open right away: building the bundle can take a while and the click must show a reaction.
     this.downloadInfoFileName.set('');
     this.downloadInfoFileSize.set(null);
     this.isDownloadPreparing.set(true);
     this.isDownloadInfoOpen.set(true);
-    this.applicationService.downloadBundle(revision.id, revision.revision).subscribe({
+    this.applicationService.downloadBundle(methodId, revision, midpointVersionId).subscribe({
       next: result => {
         if (result.warning) {
           this.toastService.show('Download warning', result.warning, 'warning');
