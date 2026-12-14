@@ -50,6 +50,13 @@
   border-top: 1px solid $color-border-light;
 }
 
+// The report page has nothing above the report to set it apart from.
+.error-report-standalone {
+  margin-top: 2rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .error-report-title {
   margin-bottom: 1rem;
   font-size: 1rem;

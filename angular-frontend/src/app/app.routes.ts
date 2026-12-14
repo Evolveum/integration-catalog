@@ -33,6 +33,7 @@ export const routes: Routes = [
   { path: 'all-connectors', component: MyConnectorsPage, title: 'All connectors', data: { scope: 'all' } },
   { path: 'approval-queue', component: ApprovalQueuePage, title: 'Approval queue' },
   { path: 'support-tiers', component: SupportTiersPage, title: 'Integration methods by support tier' },
+  { path: 'report-error', component: ErrorPage, title: 'Report a problem', data: { report: true } },
   { path: 'error-page/:status', component: ErrorPage, title: errorPageTitle },
   { path: '**', component: ErrorPage, title: errorPageTitle }
 ];

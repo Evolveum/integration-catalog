@@ -36,6 +36,12 @@ const FALLBACK_TEXT: ErrorText = {
   description: 'The request could not be completed. Please try again later.'
 };
 
+/** The report page (footer link), where the user comes to report a problem with no error behind it. */
+const REPORT_TEXT: ErrorText = {
+  title: 'Report a problem',
+  description: 'Something in the catalog does not work as expected? Let us know on the Support portal.'
+};
+
 /** One part of the issue text; an empty line is a gap for the user to fill. */
 interface IssueSection {
   heading: string;
@@ -77,6 +83,8 @@ function escapeHtml(value: string): string {
  * wildcard route renders it in place for unknown client-side URLs (no status param = 404).
  * Except for 401, it offers reporting the problem on the support portal: the portal prefills only
  * project and type, so an issue template with the error details is copied for the user to paste.
+ * The /report-error route (data.report) is the same page without an error: no status, the report
+ * part open from the start, and the page the user came from as the address.
  */
 @Component({
   selector: 'app-error-page',
@@ -92,12 +100,13 @@ export class ErrorPage {
 
   protected readonly links = inject(LinksService).links;
 
+  protected readonly reportMode = this.route.snapshot.data['report'] === true;
   protected readonly status = resolveStatus(this.route.snapshot);
-  protected readonly text = errorText(this.status);
-  protected readonly path = this.route.snapshot.queryParamMap.get('path')
+  protected readonly text = this.reportMode ? REPORT_TEXT : errorText(this.status);
+  protected readonly path = this.reportMode ? null : this.route.snapshot.queryParamMap.get('path')
     ?? (this.route.snapshot.paramMap.has('status') ? null : this.router.url);
-  protected readonly reportable = this.status !== 401;
-  protected readonly reportOpen = signal(false);
+  protected readonly reportable = this.reportMode || this.status !== 401;
+  protected readonly reportOpen = signal(this.reportMode);
   protected readonly copied = signal(false);
   private readonly issue = this.buildIssue();
   protected readonly details = toPlainText(this.issue);
@@ -132,18 +141,19 @@ export class ErrorPage {
 
   /** Sections for the user to fill, then the collected details. */
   private buildIssue(): IssueSection[] {
-    const visited = this.navigationHistory.recent()
-      .filter(page => !page.url.startsWith('/error-page'))
-      .map(page => `${formatTime(page.at)}: ${page.url}`);
+    const pages = this.navigationHistory.recent()
+      .filter(page => !page.url.startsWith('/error-page') && !page.url.startsWith('/report-error'));
+    const visited = pages.map(page => `${formatTime(page.at)}: ${page.url}`);
+    const address = this.reportMode ? pages.at(-1)?.url ?? 'unknown' : this.path ?? this.router.url;
     return [
       { heading: 'What were you trying to do', lines: [''] },
       { heading: 'Steps to reproduce', lines: ['', '', ''], list: 'ol' },
       { heading: 'Expected result', lines: [''] },
-      { heading: 'Actual result', lines: [`Error ${this.status}: ${this.text.title}`] },
+      { heading: 'Actual result', lines: [this.reportMode ? '' : `Error ${this.status}: ${this.text.title}`] },
       {
-        heading: 'Error details',
+        heading: this.reportMode ? 'Details' : 'Error details',
         lines: [
-          `Address: ${this.path ?? this.router.url}`,
+          `Address: ${address}`,
           `Time: ${formatTime(new Date())}`,
           `Browser: ${navigator.userAgent}`
         ],
