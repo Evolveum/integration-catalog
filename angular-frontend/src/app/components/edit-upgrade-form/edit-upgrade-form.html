@@ -14,6 +14,9 @@
     [logoUrl]="getLogoUrl()"
     [deferSave]="true"
     [excludedConnectorIds]="linkedConnectorIds()"
+    [methodMidpointMin]="midpointMinVersionId()"
+    [methodMidpointMax]="midpointMaxVersionId()"
+    [midpointVersions]="midpointVersions()"
     (close)="closeAddConnector()"
     (saved)="onConnectorSaved($event)"
     (staged)="onConnectorStaged($event)">
@@ -102,7 +105,7 @@
         <label class="form-label form-label-upload d-block">Supported midPoint version</label>
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <span class="midpoint-range-label">From <span class="text-danger">*</span></span>
-          <select class="form-select midpoint-version-select"
+          <select data-testid="edit-method-midpoint-from" class="form-select midpoint-version-select"
                   [ngModel]="midpointMinVersionId()"
                   (ngModelChange)="midpointMinVersionId.set($event)">
             <option [ngValue]="null">Select version</option>
@@ -112,7 +115,7 @@
           </select>
           <span class="midpoint-range-dash">—</span>
           <span class="midpoint-range-label">To</span>
-          <select class="form-select midpoint-version-select"
+          <select data-testid="edit-method-midpoint-to" class="form-select midpoint-version-select"
                   [ngModel]="midpointMaxVersionId()"
                   (ngModelChange)="midpointMaxVersionId.set($event)">
             <option [ngValue]="null">Select version</option>
@@ -123,6 +126,8 @@
         </div>
         @if (isMidpointVersionRangeInvalid()) {
           <div class="field-error">Invalid range. "To version" cannot be lower than "From version".</div>
+        } @else if (connectorsOutsideMidpointRange().length > 0) {
+          <div class="field-error" data-testid="edit-midpoint-connector-mismatch">No version of {{ connectorsOutsideMidpointRange().join(', ') }} works with these midPoint versions. Widen the range, or set the connector's midPoint versions in its edit.</div>
         } @else {
           <div class="form-text mt-1">Only include versions you have actively tested. Untested versions can be added later.</div>
         }
@@ -251,7 +256,7 @@
       <div class="edit-connectors-section">
         <div class="edit-connectors-header">
           <span class="edit-connectors-title">CONNECTORS</span>
-          <button type="button" class="btn btn-sm edit-add-connector-btn"
+          <button data-testid="edit-add-connector" type="button" class="btn btn-sm edit-add-connector-btn"
                   (click)="openAddConnector()">
             <i class="fa-solid fa-plus me-1"></i>Add new connector
           </button>
@@ -500,6 +505,9 @@
       [revision]="methodVersion()"
       [connector]="editingConnector()!"
       [deferSave]="true"
+      [midpointVersions]="midpointVersions()"
+      [methodMidpointMin]="midpointMinVersionId()"
+      [methodMidpointMax]="midpointMaxVersionId()"
       (close)="closeEditConnector()"
       (stagedEdit)="onConnectorEditStaged($event)">
     </app-edit-connector-modal>

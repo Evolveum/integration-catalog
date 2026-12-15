@@ -65,6 +65,7 @@ class ConnectorUploadServiceUploadTest {
     @Mock private TutorialStorageService tutorialStorageService;
     @Mock private OwnershipService ownershipService;
     @Mock private ApplicationEventPublisher events;
+    @Mock private MidpointVersionRepository midpointVersionRepository;
 
     private ConnectorUploadService service;
 
@@ -80,7 +81,7 @@ class ConnectorUploadServiceUploadTest {
                 integrationMethodCapabilityItemRepository, connVersionCapabilityRepository,
                 connVersionCapabilityItemRepository, integrationMethodTypeRepository,
                 integrationMethodConnectorRepository, tutorialStorageService, ownershipService, events,
-                TraceHeaders.none());
+                TraceHeaders.none(), midpointVersionRepository);
     }
 
     @Test
@@ -110,6 +111,16 @@ class ConnectorUploadServiceUploadTest {
             assertEquals(1, kinds.stream().filter(kind::equals).count(), kind.getSimpleName() + " stamps");
         }
         verify(connectorBundleRepository).save(any(ConnectorBundle.class));
+    }
+
+    @Test
+    void newConnectorTakesTheMethodsMidpointRange() {
+        service.uploadIntegration(uploadWithNewConnector(), USERNAME);
+
+        ArgumentCaptor<ConnectorVersion> saved = ArgumentCaptor.forClass(ConnectorVersion.class);
+        verify(connectorVersionRepository).save(saved.capture());
+        assertEquals(5, saved.getValue().getMidpointMinVersionId());
+        assertEquals(9, saved.getValue().getMidpointMaxVersionId());
     }
 
     private static UploadIntegrationDto uploadWithNewConnector() {

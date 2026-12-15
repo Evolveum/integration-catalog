@@ -1,0 +1,50 @@
+<!--
+ * Copyright (c) 2010-2026 Evolveum and contributors
+ *
+ * Licensed under the EUPL-1.2 or later.
+-->
+
+<!-- With one filtered version the choice may be made without asking: nothing shows until it is known. -->
+@if (!(loading() && wantedIds.length === 1)) {
+<div class="dl-midpoint-backdrop position-fixed top-0 start-0 w-100 h-100" (click)="closed.emit()"></div>
+<div class="dl-midpoint-container position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center">
+  <div data-testid="download-midpoint-dialog" class="dl-midpoint-dialog" (click)="$event.stopPropagation()">
+    <div class="dl-midpoint-header d-flex align-items-center justify-content-between">
+      <span class="dl-midpoint-title d-flex align-items-center gap-2">
+        <i class="fa-solid fa-download"></i>Download for which midPoint version?
+      </span>
+      <button type="button" class="btn p-0 dl-midpoint-close" (click)="closed.emit()" aria-label="Close">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="dl-midpoint-body">
+      @if (loading()) {
+        <div class="d-flex align-items-center gap-2 dl-midpoint-desc">
+          <span class="spinner-border spinner-border-sm" role="status"></span>
+          <span>Loading midPoint versions...</span>
+        </div>
+      } @else if (failed()) {
+        <div class="field-error">The midPoint versions could not be loaded. Please try again.</div>
+      } @else {
+        <p class="dl-midpoint-desc">The bundle contains each connector in the version that works with the midPoint version you choose.</p>
+        <label class="form-label" for="download-midpoint-select">midPoint version</label>
+        <select id="download-midpoint-select" data-testid="download-midpoint-select" class="form-select"
+                [ngModel]="selectedId()" (ngModelChange)="selectedId.set($event)">
+          @for (v of options(); track v.id) {
+            <option [ngValue]="v.id">{{ v.version }}@if (v.isCurrent) { (current)}</option>
+          }
+        </select>
+      }
+    </div>
+
+    <div class="dl-midpoint-footer d-flex align-items-center justify-content-between">
+      <button data-testid="download-midpoint-cancel" type="button" class="btn dl-midpoint-cancel" (click)="closed.emit()">Cancel</button>
+      <button data-testid="download-midpoint-confirm" type="button" class="btn btn-primary d-flex align-items-center gap-2"
+              [disabled]="!canDownload()" (click)="onDownload()">
+        <i class="fa-solid fa-download"></i>Download
+      </button>
+    </div>
+  </div>
+</div>
+}

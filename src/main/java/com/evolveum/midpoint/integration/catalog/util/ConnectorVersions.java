@@ -14,7 +14,7 @@ import java.util.Comparator;
 import java.util.Optional;
 
 /**
- * Which version of a connector an integration method uses: always the newest one, unless that would
+ * Which version of a connector an integration method uses: the newest one, unless that would
  * go above the connector_maxversion its link declares. Every screen, the download and the metadata
  * pick the version here, so they cannot disagree.
  */
@@ -34,10 +34,24 @@ public final class ConnectorVersions {
     }
 
     /**
+     * The version row the link's method uses on the given midPoint version: the newest one that works
+     * with it. A null midPoint version means any, which is {@link #used(IntegrationMethodConnector)}.
+     */
+    public static Optional<ConnectorVersion> used(IntegrationMethodConnector link, Integer midpointVersionId) {
+        return link == null ? Optional.empty()
+                : used(link.getConnector(), link.getConnectorMaxVersion(), midpointVersionId);
+    }
+
+    /**
      * The newest built version row not above {@code maxVersion}. Rows without a bundle version are
      * skipped, as no build stands behind them.
      */
     public static Optional<ConnectorVersion> used(Connector connector, String maxVersion) {
+        return used(connector, maxVersion, null);
+    }
+
+    /** As {@link #used(Connector, String)}, among the rows that work with the midPoint version, when one is given. */
+    public static Optional<ConnectorVersion> used(Connector connector, String maxVersion, Integer midpointVersionId) {
         if (connector == null || connector.getConnectorVersions() == null) {
             return Optional.empty();
         }
@@ -45,6 +59,7 @@ public final class ConnectorVersions {
         return connector.getConnectorVersions().stream()
                 .filter(cv -> cv.getConnectorBundleVersion() != null)
                 .filter(cv -> max == null || compare(versionOf(cv), max) <= 0)
+                .filter(cv -> midpointVersionId == null || MidpointRanges.covers(cv, midpointVersionId))
                 .max(NEWEST_LAST);
     }
 

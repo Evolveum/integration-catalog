@@ -14,6 +14,13 @@ export interface ObjectClassCapability {
   resourceWide: boolean;          // conn_version_capability.resource_wide; objectName is then only a label
 }
 
+/** One version of a connector and the midPoint versions it works with (midpoint_version ids, inclusive, null = no limit). */
+export interface ConnectorVersionMidpoint {
+  version: string;                    // connector_bundle_version.bundle_version
+  midpointMinVersion: number | null;  // connector_version.midpoint_minversion
+  midpointMaxVersion: number | null;  // connector_version.midpoint_maxversion
+}
+
 export interface ImplementationListItem {
   id: string;                     // integration_method.id
   connectorId: number | null;     // connector.id (identifies the linked connector for editing)
@@ -46,4 +53,5 @@ export interface ImplementationListItem {
   initialVersion: boolean;
   connectorTags: ConnectorTag[];  // connector_connector_tag + connector_tag
   artifactUrl: string | null;     // connector_bundle_version.artifact_url
+  versionMidpointRanges: ConnectorVersionMidpoint[]; // every built version, newest first, with its midPoint range
 }

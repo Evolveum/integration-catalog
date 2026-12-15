@@ -363,6 +363,19 @@ public class ApplicationService {
                 connectorVersionFrom, connectorVersionTo);
     }
 
+    /**
+     * The midPoint versions the method runs on, oldest first: the ones its download can be built for,
+     * each connector in the version that works with it. Empty for a method the viewer cannot see.
+     */
+    @Transactional(readOnly = true)
+    public List<Integer> getSupportedMidpointVersionIds(UUID methodId, String revision, String viewer) {
+        return integrationMethodRepository.findById(new IntegrationMethodId(methodId, revision))
+                .filter(method -> authService.canView(viewer, method))
+                .map(method -> ApplicationMapper.supportedMidpointVersionIds(method,
+                        midpointVersionRepository.findAll().stream().map(MidpointVersion::getId).sorted().toList()))
+                .orElseGet(List::of);
+    }
+
     @Transactional(readOnly = true)
     public List<ImplementationListItemDto> getConnectorsForIntegrationMethod(UUID methodId, String revision,
                                                                              String viewer) {
@@ -506,8 +519,8 @@ public class ApplicationService {
         requestVotingService.cancelRequest(requestId);
     }
 
-    public void recordMethodDownload(UUID methodId, String revision, String ip, String userAgent) {
-        connectorDownloadService.recordMethodDownload(methodId, revision, ip, userAgent);
+    public void recordMethodDownload(UUID methodId, String revision, Integer midpointVersionId, String ip, String userAgent) {
+        connectorDownloadService.recordMethodDownload(methodId, revision, midpointVersionId, ip, userAgent);
     }
 
     public List<ApplicationDto> getAllApplications() {
@@ -607,7 +620,8 @@ public class ApplicationService {
                                     latest != null ? latest.getPathToProject() : null,
                                     connector.getFullyQualifiedClassName(),
                                     applicationMapper.mapLatestPublishedConnectorVersionCapabilities(connector),
-                                    applicationMapper.mapConnectorTags(connector)
+                                    applicationMapper.mapConnectorTags(connector),
+                                    ApplicationMapper.versionMidpointRanges(connector)
                             ));
                 })
                 .toList();

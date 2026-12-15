@@ -433,7 +433,13 @@
   }
 
   &:hover:not(.selected) { border-color: $color-gray-secondary; }
+
+  // No version fits the method's midPoint range: shown, so the author knows it exists, but not pickable.
+  &.cc-connector-unfit { cursor: not-allowed; opacity: 0.6; }
+  &.cc-connector-unfit:hover { border-color: $color-border-light; }
 }
+
+.cc-connector-unfit-note { font-size: 0.8125rem; color: #dc3545; margin-top: 0.25rem; }
 
 .cc-connector-info { flex: 1; min-width: 0; }
 .cc-connector-name { font-weight: 600; font-size: 0.9375rem; color: $color-text-dark; overflow-wrap: anywhere; }

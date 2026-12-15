@@ -66,6 +66,11 @@ public final class Ui {
         element(testId).selectOption(new SelectOption().setIndex(index));
     }
 
+    /** Picks the option showing exactly this text, e.g. a midPoint version such as {@code 4.10}. */
+    public void selectByLabel(String testId, String label) {
+        element(testId).selectOption(new SelectOption().setLabel(label));
+    }
+
     /** Opens a dropdown, or a combobox on focus, and picks its first option. */
     public void pickFirstOption(String triggerTestId, String optionTestId) {
         click(triggerTestId);
@@ -78,5 +83,9 @@ public final class Ui {
 
     public void expectHidden(String testId) {
         assertThat(element(testId)).isHidden();
+    }
+
+    public void expectDisabled(String testId) {
+        assertThat(element(testId)).isDisabled();
     }
 }

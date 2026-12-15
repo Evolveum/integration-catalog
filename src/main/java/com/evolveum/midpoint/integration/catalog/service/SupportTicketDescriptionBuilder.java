@@ -278,7 +278,7 @@ public class SupportTicketDescriptionBuilder {
         return midpointVersionRepository.findById(versionId)
                 .map(MidpointVersion::getVersion)
                 .orElseGet(() -> {
-                    log.warn("Integration method references unknown midPoint version id {}", versionId);
+                    log.warn("Unknown midPoint version id {}", versionId);
                     return "id " + versionId;
                 });
     }
@@ -551,6 +551,8 @@ public class SupportTicketDescriptionBuilder {
             bullet(body, "Author", authorName(version.getAuthor()));
             bullet(body, "Maintainer", maintainer(version));
             bullet(body, "Created", timestamp(version.getCreatedAt()));
+            bullet(body, "Supported midPoint version", versionRange(midpointVersion(version.getMidpointMinVersionId()),
+                    midpointVersion(version.getMidpointMaxVersionId())));
             appendBundleVersion(body, version.getConnectorBundleVersion());
             bullet(body, "Build error", blankTo(singleLine(version.getErrorMessage()), NO_BUILD_ERROR));
             appendVersionCapabilities(body, version);

@@ -7,12 +7,14 @@
 package com.evolveum.midpoint.integration.catalog.service;
 
 import com.evolveum.midpoint.integration.catalog.object.ConnectorBundleVersion;
+import com.evolveum.midpoint.integration.catalog.object.ConnectorVersion;
 import com.evolveum.midpoint.integration.catalog.object.Download;
 import com.evolveum.midpoint.integration.catalog.object.IntegrationMethod;
 import com.evolveum.midpoint.integration.catalog.object.IntegrationMethodConnector;
 import com.evolveum.midpoint.integration.catalog.object.IntegrationMethodId;
 import com.evolveum.midpoint.integration.catalog.repository.DownloadRepository;
 import com.evolveum.midpoint.integration.catalog.repository.IntegrationMethodRepository;
+import com.evolveum.midpoint.integration.catalog.util.ConnectorVersions;
 import com.evolveum.midpoint.integration.catalog.util.UserAgentParser;
 
 import lombok.RequiredArgsConstructor;
@@ -20,7 +22,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.UUID;
 
 /**
@@ -39,10 +40,11 @@ public class ConnectorDownloadService {
     private final DownloadRepository downloadRepository;
 
     /**
-     * Records a download for the given integration-method revision against its latest connector bundle
-     * version. No-op (other than a debug log) if the method has no linked connector bundle version.
+     * Records a download for the given integration-method revision against the bundle version it
+     * delivered: its first connector's, picked like the bundle does (newest, or the one that works with
+     * the midPoint version). No-op (other than a debug log) if the method has no linked connector bundle version.
      */
-    public void recordMethodDownload(UUID methodId, String revision, String ip, String userAgent) {
+    public void recordMethodDownload(UUID methodId, String revision, Integer midpointVersionId, String ip, String userAgent) {
         IntegrationMethod method = integrationMethodRepository.findById(new IntegrationMethodId(methodId, revision))
                 .orElse(null);
         if (method == null) {
@@ -50,7 +52,7 @@ public class ConnectorDownloadService {
             return;
         }
 
-        ConnectorBundleVersion bundleVersion = resolveLatestBundleVersion(method);
+        ConnectorBundleVersion bundleVersion = resolveDeliveredBundleVersion(method, midpointVersionId);
         if (bundleVersion == null) {
             log.debug("No connector bundle version for {}/{}; download not recorded", methodId, revision);
             return;
@@ -80,20 +82,13 @@ public class ConnectorDownloadService {
         }
     }
 
-    private ConnectorBundleVersion resolveLatestBundleVersion(IntegrationMethod method) {
+    private ConnectorBundleVersion resolveDeliveredBundleVersion(IntegrationMethod method, Integer midpointVersionId) {
         if (method.getConnectors() == null || method.getConnectors().isEmpty()) {
             return null;
         }
-        // Pick first connector link, then its connector's latest bundle version
         IntegrationMethodConnector link = method.getConnectors().get(0);
-        if (link.getConnector() == null) {
-            return null;
-        }
-        return link.getConnector().getConnectorVersions().stream()
-                .filter(cv -> cv.getConnectorBundleVersion() != null)
-                .max(Comparator.comparing(cv -> cv.getConnectorBundleVersion().getUpdated(),
-                        Comparator.nullsFirst(Comparator.naturalOrder())))
-                .map(cv -> cv.getConnectorBundleVersion())
+        return ConnectorVersions.used(link, midpointVersionId)
+                .map(ConnectorVersion::getConnectorBundleVersion)
                 .orElse(null);
     }
 }

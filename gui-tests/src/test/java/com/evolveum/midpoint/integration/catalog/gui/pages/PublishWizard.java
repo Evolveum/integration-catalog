@@ -6,6 +6,8 @@
 
 package com.evolveum.midpoint.integration.catalog.gui.pages;
 
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+
 import com.evolveum.midpoint.integration.catalog.gui.framework.Ui;
 import com.microsoft.playwright.Locator;
 
@@ -103,11 +105,36 @@ public final class PublishWizard {
         ui.expectVisible("publish-compat-title");
     }
 
+    /** From the newest midPoint version on. */
     public void setCompatibility(String connectorVersion) {
         ui.selectByIndex("publish-compat-midpoint-from", 1);
         ui.fill("publish-compat-connector-from", connectorVersion);
         ui.click("publish-compat-continue");
         ui.expectVisible("publish-review-title");
+    }
+
+    /**
+     * The method's midPoint range starts preselected at {@code currentMidpoint}; it is set to
+     * {@code midpointFrom} on with no upper limit, which a new connector takes over.
+     */
+    public void setCompatibility(String connectorVersion, String midpointFrom, String currentMidpoint) {
+        assertThat(ui.element("publish-compat-midpoint-from").locator("option:checked")).hasText(currentMidpoint);
+        ui.selectByLabel("publish-compat-midpoint-from", midpointFrom);
+        ui.fill("publish-compat-connector-from", connectorVersion);
+        ui.click("publish-compat-continue");
+        ui.expectVisible("publish-review-title");
+    }
+
+    /**
+     * A connector picked from the catalog without a version for any of these midPoint versions cannot
+     * go on: the step says so and keeps Continue disabled.
+     */
+    public void expectMidpointRangeRefusedForConnector(String connectorVersion, String midpointFrom, String midpointTo) {
+        ui.selectByLabel("publish-compat-midpoint-from", midpointFrom);
+        ui.selectByLabel("publish-compat-midpoint-to", midpointTo);
+        ui.fill("publish-compat-connector-from", connectorVersion);
+        ui.expectVisible("publish-midpoint-connector-mismatch");
+        assertThat(ui.element("publish-compat-continue")).isDisabled();
     }
 
     public void submit() {

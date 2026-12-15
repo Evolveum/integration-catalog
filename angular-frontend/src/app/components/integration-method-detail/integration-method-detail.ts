@@ -15,8 +15,9 @@ import { PageHeader } from '../page-header/page-header';
 import { ApprovalConfirmModal } from '../approval-confirm-modal/approval-confirm-modal';
 import { StartReviewModal } from '../start-review-modal/start-review-modal';
 import { DownloadInfoModal } from '../download-info-modal/download-info-modal';
+import { DownloadMidpointModal } from '../download-midpoint-modal/download-midpoint-modal';
 import { ManualFillModal } from '../manual-fill-modal/manual-fill-modal';
-import { ImplementationListItem } from '../../models/implementation-list-item.model';
+import { ConnectorVersionMidpoint, ImplementationListItem } from '../../models/implementation-list-item.model';
 import { isArtifactUrllessConnector, isObsoleteConnector } from '../../models/connector-tag.model';
 import { CapabilityState, hasLogoDetail, IntegrationMethodObjectCapabilities, MidpointVersion, ObjectClassCapability } from '../../models/application-detail.model';
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
@@ -24,13 +25,16 @@ import { ToastService } from '../../services/toast.service';
 import { formatCapabilityLabel } from '../../core/capability-label';
 import { showErrorPage } from '../../core/error-page';
 import { MarkdownPipe } from '../../core/markdown.pipe';
+import { formatMidpointRange } from '../../core/midpoint-range';
+import { wantedMidpointVersionIds } from '../../core/wanted-midpoint-versions';
+import { ApplicationsListStateService } from '../../services/applications-list-state.service';
 import { SupportTier, supportTierLabel } from '../../core/support-tier';
 import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
 
 @Component({
   selector: 'app-integration-method-detail',
   standalone: true,
-  imports: [CommonModule, PageHeader, ApprovalConfirmModal, StartReviewModal, DownloadInfoModal, ManualFillModal,
+  imports: [CommonModule, PageHeader, ApprovalConfirmModal, StartReviewModal, DownloadInfoModal, DownloadMidpointModal, ManualFillModal,
     MarkdownPipe, NewTabRouteDirective],
   templateUrl: './integration-method-detail.html',
   styleUrls: ['./integration-method-detail.scss']
@@ -125,6 +129,7 @@ export class IntegrationMethodDetail implements OnInit {
   protected readonly expandedCaps = signal<Set<string>>(new Set());
 
   private readonly pageTitle = inject(PageTitleService);
+  private readonly listState = inject(ApplicationsListStateService);
 
   constructor(
     private route: ActivatedRoute,
@@ -193,6 +198,15 @@ export class IntegrationMethodDetail implements OnInit {
       .filter(o => (o.capabilities?.length ?? 0) > 0);
     this.specificCapabilities.set(specifics);
     this.selectedCapsObject.set(specifics[0]?.objectClass ?? '');
+  }
+
+  /** The midPoint range of the connector version this method uses; undefined while that version is not built. */
+  protected usedVersionMidpointRange(c: ImplementationListItem): ConnectorVersionMidpoint | undefined {
+    return c.versionMidpointRanges.find(r => r.version === c.version);
+  }
+
+  protected midpointRangeLabel(min: number | null, max: number | null): string {
+    return formatMidpointRange(min, max, this.midpointVersions());
   }
 
   private resolveMidpointVersion(id: number | null): string {
@@ -508,13 +522,34 @@ export class IntegrationMethodDetail implements OnInit {
   protected readonly downloadInfoFileSize = signal<number | null>(null);
   protected readonly isDownloadPreparing = signal<boolean>(false);
 
+  /**
+   * The bundle is built for one midPoint version, so every connector comes in the version that works
+   * with it. The application's filters narrow the choice; one filtered version the method runs on is
+   * taken without asking.
+   */
   protected downloadConnector(): void {
+    this.downloadPicker.set({ id: this.versionId(), revision: this.methodVersion(),
+      wantedIds: wantedMidpointVersionIds(this.appId(), this.listState) });
+  }
+
+  /** The method whose download waits for a midPoint version to be picked. */
+  protected readonly downloadPicker = signal<{ id: string; revision: string; wantedIds: number[] } | null>(null);
+
+  protected onDownloadMidpointChosen(midpointVersionId: number | null): void {
+    const picked = this.downloadPicker();
+    this.downloadPicker.set(null);
+    if (picked) {
+      this.startDownload(picked.id, picked.revision, midpointVersionId);
+    }
+  }
+
+  private startDownload(methodId: string, revision: string, midpointVersionId: number | null): void {
     // Open right away: building the bundle can take a while and the click must show a reaction.
     this.downloadInfoFileName.set('');
     this.downloadInfoFileSize.set(null);
     this.isDownloadPreparing.set(true);
     this.isDownloadInfoOpen.set(true);
-    this.applicationService.downloadBundle(this.versionId(), this.methodVersion()).subscribe({
+    this.applicationService.downloadBundle(methodId, revision, midpointVersionId).subscribe({
       next: (result) => {
         if (result.warning) {
           this.toastService.show(

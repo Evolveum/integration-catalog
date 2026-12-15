@@ -277,6 +277,17 @@ public class IntegrationMethodController {
                 viewer(authentication)));
     }
 
+    @Operation(summary = "List the midPoint versions an integration method revision runs on",
+            description = "midpoint_version ids, oldest first; the bundle download can be built for each of them.")
+    @GetMapping("/midpoint-versions")
+    public ResponseEntity<List<Integer>> getSupportedMidpointVersions(
+            @PathVariable UUID methodId,
+            @PathVariable String revision,
+            Authentication authentication) {
+        return ResponseEntity.ok(applicationService.getSupportedMidpointVersionIds(methodId, revision,
+                viewer(authentication)));
+    }
+
     @Operation(summary = "Update a connector of an integration method revision",
             description = "Replaces the fields of an existing connector (and its bundle / latest version) in place.")
     @ApiResponses(value = {
@@ -434,13 +445,14 @@ public class IntegrationMethodController {
     public ResponseEntity<byte[]> downloadBundle(
             @PathVariable UUID methodId,
             @PathVariable String revision,
+            @RequestParam(required = false) Integer midpointVersion,
             HttpServletRequest request,
             Authentication authentication) {
         authService.assertCanViewMethod(viewer(authentication), methodId, revision);
         try {
-            BundleService.Bundle bundle = bundleService.buildBundle(methodId, revision);
+            BundleService.Bundle bundle = bundleService.buildBundle(methodId, revision, midpointVersion);
             try {
-                applicationService.recordMethodDownload(methodId, revision,
+                applicationService.recordMethodDownload(methodId, revision, midpointVersion,
                         request.getRemoteAddr(), request.getHeader("User-Agent"));
             } catch (RuntimeException ex) {
                 log.warn("Failed to record download for {}/{}: {}", methodId, revision, ex.getMessage());

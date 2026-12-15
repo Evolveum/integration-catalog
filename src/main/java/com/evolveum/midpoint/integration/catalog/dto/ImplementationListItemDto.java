@@ -44,5 +44,6 @@ public record ImplementationListItemDto(
         // the fields that are fixed once a version has been published (license, git clone URL).
         boolean initialVersion,
         List<ConnectorTagDto> connectorTags, // connector_connector_tag + connector_tag
-        String artifactUrl                   // connector_bundle_version.artifact_url
+        String artifactUrl,                  // connector_bundle_version.artifact_url
+        List<ConnectorVersionMidpointDto> versionMidpointRanges // every built version of the connector, newest first, with its midPoint range
 ) {}

@@ -9,6 +9,7 @@ package com.evolveum.midpoint.integration.catalog.gui.pages;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import com.evolveum.midpoint.integration.catalog.gui.framework.Ui;
+import com.microsoft.playwright.Download;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 
@@ -37,6 +38,58 @@ public final class ApplicationDetail {
 
     public void expectPublishedVersion(String versionBadge) {
         assertThat(publishedVersion(versionBadge)).isVisible();
+    }
+
+    /**
+     * Toggles one midPoint version in the filter, e.g. {@code 4.9}: on when it was off, off when it
+     * was on. The filter dialog closes again afterwards.
+     */
+    public void toggleMidpointFilter(String midpointVersion) {
+        ui.click("application-filter");
+        ui.click("application-filter-section-versions");
+        ui.element("application-filter-midpoint-version")
+                .filter(new Locator.FilterOptions().setHasText(midpointVersion + " - "))
+                .click();
+        // The dialog closes on a click outside it.
+        ui.element("application-filter-backdrop").click(new Locator.ClickOptions().setPosition(5, 5));
+        ui.expectHidden("application-filter-backdrop");
+    }
+
+    /** Downloads a version's bundle when the filter leaves one midPoint version, so no picker asks. */
+    public MethodDetail.DownloadedBundle downloadWithoutPicker(String versionBadge) {
+        Locator row = publishedVersion(versionBadge);
+        row.hover();
+        Download download = page.waitForDownload(() -> row.getByTestId("application-version-download").click());
+        return MethodDetail.readBundle(ui, download);
+    }
+
+    /**
+     * Opens a version's download midPoint picker, checks it, and cancels it.
+     *
+     * @param preselected the option chosen when it opens, as shown, e.g. {@code 4.11}
+     * @param options every option, as shown, newest first
+     */
+    public void expectDownloadMidpointOptions(String versionBadge, String preselected, String... options) {
+        Locator row = publishedVersion(versionBadge);
+        row.hover();
+        row.getByTestId("application-version-download").click();
+        assertThat(ui.element("download-midpoint-select").locator("option:checked")).hasText(preselected);
+        assertThat(ui.element("download-midpoint-select").locator("option")).hasText(options);
+        ui.click("download-midpoint-cancel");
+        ui.expectHidden("download-midpoint-dialog");
+    }
+
+    /** Some method of the application lists the connector in exactly this form, e.g. {@code com.x.Y v1.0.0}. */
+    public void expectConnectorShown(String label) {
+        assertThat(connectorChip(label).first()).isVisible();
+    }
+
+    public void expectConnectorNotShown(String label) {
+        assertThat(connectorChip(label)).hasCount(0);
+    }
+
+    private Locator connectorChip(String label) {
+        return ui.element("application-method-connector").filter(new Locator.FilterOptions().setHasText(label));
     }
 
     /** For a requested application, which shows votes instead of downloads. */

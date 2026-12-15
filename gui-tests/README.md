@@ -14,6 +14,7 @@ The tests follow the base flow guides in `docs/`:
 | `ContributorFlowTest` | contributor guide, sections 3 and 4: publish, find the method in *My integration methods*, change it with *Save* while it awaits approval (1.0 becomes 1.1 in place), cancel the request |
 | `ApiKeyFlowTest` | a contributor creates an API key in *Settings* and revokes it; needs Gravitee (see below) |
 | `RequestTracingTest` | request tracing: responses carry the W3C `traceparent` header, and a caller's own trace id is continued; checks headers only, creates no data |
+| `ConnectorMidpointVersionFlowTest` | as a superuser: a new connector takes the method's midPoint range (4.8 and newer); an edit adds connector version 2.0.0 for midPoint 4.10 on and caps 1.0.0 at 4.9, approved as a new version; the method detail lists both ranges, and filtering the application page by midPoint 4.9 or 4.11 shows the connector in version 1.0.0 or 2.0.0; a new method stating midPoint 4.2 - 4.3 cannot use the connector (nothing is submitted) |
 | `ErrorResponseTest` | error responses show no exception class, message or stack trace, while a reason written for users (application not found) still arrives; creates no data |
 
 ## Running against a Docker environment (CI)

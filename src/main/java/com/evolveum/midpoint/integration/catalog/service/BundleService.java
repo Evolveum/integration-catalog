@@ -49,6 +49,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -102,10 +103,11 @@ public class BundleService {
     /**
      * Builds the bundle and returns the ZIP bytes plus a suggested file name.
      * Runs in a read-only transaction so the metadata builders can traverse the
-     * method's lazy associations (application, connectors, capabilities).
+     * method's lazy associations (application, connectors, capabilities). With a midPoint version, each
+     * connector comes in the version that works with it, the one the catalog shows under that filter.
      */
     @Transactional(readOnly = true)
-    public Bundle buildBundle(UUID methodId, String revision) throws IOException {
+    public Bundle buildBundle(UUID methodId, String revision, Integer midpointVersionId) throws IOException {
         IntegrationMethod method = integrationMethodRepository.findById(new IntegrationMethodId(methodId, revision))
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Integration method not found: " + methodId + "/" + revision));
@@ -119,8 +121,8 @@ public class BundleService {
         try (ZipOutputStream zip = new ZipOutputStream(baos)) {
             addTutorial(zip, method, warnings);
             addTutorialFiles(zip, methodId, revision, warnings);
-            addMetadata(zip, method);
-            addConnectorJars(zip, method, errors, warnings);
+            addMetadata(zip, method, midpointVersionId);
+            addConnectorJars(zip, method, midpointVersionId, errors, warnings);
             writeIssues(zip, "ERROR.txt", "important problems", errors);
             writeIssues(zip, "WARNING.txt", "minor problems", warnings);
         }
@@ -209,7 +211,7 @@ public class BundleService {
      * A connector published without an artifact URL has no JAR by design: its description takes the
      * JAR's place and WARNING.txt points to it.
      */
-    private void addConnectorJars(ZipOutputStream zip, IntegrationMethod method, List<String> errors,
+    private void addConnectorJars(ZipOutputStream zip, IntegrationMethod method, Integer midpointVersionId, List<String> errors,
                                   List<String> warnings) throws IOException {
         List<IntegrationMethodConnector> links = method.getConnectors();
         if (links == null || links.isEmpty()) {
@@ -229,7 +231,7 @@ public class BundleService {
                 addArtifactUrllessDescription(zip, method, connector, label, warnings);
                 continue;
             }
-            String artifactUrl = resolveArtifactUrl(link);
+            String artifactUrl = resolveArtifactUrl(link, midpointVersionId);
             if (artifactUrl == null || artifactUrl.isBlank()) {
                 errors.add("Missing build file (.jar) for connector " + label + ": no build file available.");
                 continue;
@@ -318,8 +320,8 @@ public class BundleService {
      * The build-artifact URL of the connector version the method uses (see {@link ConnectorVersions}),
      * or {@code null} when that version carries none.
      */
-    private String resolveArtifactUrl(IntegrationMethodConnector link) {
-        return ConnectorVersions.used(link)
+    private String resolveArtifactUrl(IntegrationMethodConnector link, Integer midpointVersionId) {
+        return ConnectorVersions.used(link, midpointVersionId)
                 .map(ConnectorVersion::getConnectorBundleVersion)
                 .map(ConnectorBundleVersion::getArtifactUrl)
                 .filter(url -> !url.isBlank())
@@ -430,10 +432,10 @@ public class BundleService {
     }
 
     /** Writes JSON metadata for the application, integration method and connectors under {@code metadata/}. */
-    private void addMetadata(ZipOutputStream zip, IntegrationMethod method) throws IOException {
+    private void addMetadata(ZipOutputStream zip, IntegrationMethod method, Integer midpointVersionId) throws IOException {
         writeJson(zip, "metadata/application.json", buildApplicationMetadata(method.getApplication()));
-        writeJson(zip, "metadata/integration-method.json", buildIntegrationMethodMetadata(method));
-        writeJson(zip, "metadata/connectors.json", buildConnectorsMetadata(method));
+        writeJson(zip, "metadata/integration-method.json", buildIntegrationMethodMetadata(method, midpointVersionId));
+        writeJson(zip, "metadata/connectors.json", buildConnectorsMetadata(method, midpointVersionId));
     }
 
     private void writeJson(ZipOutputStream zip, String entryName, Object value) throws IOException {
@@ -457,7 +459,7 @@ public class BundleService {
         return meta;
     }
 
-    private Map<String, Object> buildIntegrationMethodMetadata(IntegrationMethod method) {
+    private Map<String, Object> buildIntegrationMethodMetadata(IntegrationMethod method, Integer midpointVersionId) {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("id", method.getId());
         meta.put("revision", method.getRevision());
@@ -469,6 +471,8 @@ public class BundleService {
         meta.put("appMaxVersion", method.getAppMaxVersion());
         meta.put("midpointMinVersionId", method.getMidpointMinVersionId());
         meta.put("midpointMaxVersionId", method.getMidpointMaxVersionId());
+        // The midPoint version the bundle was downloaded for; null = none chosen, connectors at their newest.
+        meta.put("downloadedForMidpointVersionId", midpointVersionId);
         meta.put("createdAt", method.getCreatedAt());
         meta.put("updated", method.getUpdated());
 
@@ -500,7 +504,7 @@ public class BundleService {
         return meta;
     }
 
-    private List<Map<String, Object>> buildConnectorsMetadata(IntegrationMethod method) {
+    private List<Map<String, Object>> buildConnectorsMetadata(IntegrationMethod method, Integer midpointVersionId) {
         List<Map<String, Object>> connectors = new ArrayList<>();
         for (IntegrationMethodConnector link : method.getConnectors()) {
             Connector connector = link.getConnector();
@@ -513,8 +517,10 @@ public class BundleService {
             meta.put("fullyQualifiedClassName", connector.getFullyQualifiedClassName());
             meta.put("description", connector.getDescription());
             meta.put("maintainer", ownershipService.maintainerLabel(connector));
-            meta.put("revision", ConnectorVersions.used(link).map(ConnectorVersions::versionOf)
-                    .orElse(connector.getRevision()));
+            Optional<ConnectorVersion> used = ConnectorVersions.used(link, midpointVersionId);
+            meta.put("revision", used.map(ConnectorVersions::versionOf).orElse(connector.getRevision()));
+            meta.put("midpointMinVersionId", used.map(ConnectorVersion::getMidpointMinVersionId).orElse(null));
+            meta.put("midpointMaxVersionId", used.map(ConnectorVersion::getMidpointMaxVersionId).orElse(null));
             meta.put("connectorMinVersion", link.getConnectorMinVersion());
             meta.put("connectorMaxVersion", link.getConnectorMaxVersion());
 

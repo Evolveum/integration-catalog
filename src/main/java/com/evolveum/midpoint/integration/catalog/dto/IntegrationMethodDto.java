@@ -10,6 +10,7 @@ import com.evolveum.midpoint.integration.catalog.object.SupportTier;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public record IntegrationMethodDto(
@@ -47,5 +48,7 @@ public record IntegrationMethodDto(
         Integer supportTicketId,                                    // integration_method.support_ticket_id, only for those allowed to see it
         String supportTicketUrl,                                    // generated from supportTicketId
         SupportTier supportTier,                                    // supp_tier_* connector tag of the latest tiered connector, null = not tiered
-        boolean hasConnectorBundle                                  // false = no connector to hold a tier, so it cannot be set
+        boolean hasConnectorBundle,                                 // false = no connector to hold a tier, so it cannot be set
+        List<Integer> supportedMidpointVersionIds,                  // midpoint_version.id the method runs on: in its range, and every connector has a version for it
+        Map<Integer, String> connectorVersionByMidpoint             // connectorVersion as it is on each of those midPoint versions
 ) {}
