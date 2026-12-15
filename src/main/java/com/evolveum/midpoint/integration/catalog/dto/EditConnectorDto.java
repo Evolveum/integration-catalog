@@ -8,6 +8,9 @@ package com.evolveum.midpoint.integration.catalog.dto;
 
 import com.evolveum.midpoint.integration.catalog.object.BuildFrameworkType;
 import com.evolveum.midpoint.integration.catalog.object.ConnectorBundle;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedRequest;
 
 import java.util.List;
 
@@ -19,7 +22,7 @@ public record EditConnectorDto(
         // -- metadata ------------------------------------------------------------------------------
         String displayName,                                          // connector.display_name
         String description,                                          // connector.description
-        MaintainerDto maintainer,                                    // connector.maintainer
+        MaintainerInputDto maintainer,                                    // connector.maintainer
         String projectHomepage,                                      // connector_bundle.project_homepage
         String supportPortal,                                        // connector_bundle.ticketing_link
         String bundleDisplayName,                                    // connector_bundle.display_name (the form's "connector bundle name")
@@ -34,4 +37,36 @@ public record EditConnectorDto(
         // -- fixed after the first version ---------------------------------------------------------
         ConnectorBundle.LicenseType license,                         // connector_bundle.license
         String gitCloneUrl                                           // connector_bundle.git_clone_ulr
-) {}
+) implements ValidatedRequest {
+
+    /** Version blank keeps the stored one; the form requires the rest as it does. */
+    @Override
+    public void validate(RequestValidation v) {
+        if (v.required("displayName", displayName)) {
+            v.maxLength("displayName", displayName, CatalogRules.TEXT_MAX);
+        }
+        if (v.required("maintainer", maintainer)) {
+            v.nested("maintainer", maintainer);
+        }
+        v.required("license", license);
+        if (v.required("gitCloneUrl", gitCloneUrl) && v.maxLength("gitCloneUrl", gitCloneUrl, CatalogRules.TEXT_MAX)) {
+            v.matches("gitCloneUrl", gitCloneUrl, CatalogRules.GIT_URL, "a git link ending in .git");
+        }
+        if (v.required("commitTag", commitTag)) {
+            v.maxLength("commitTag", commitTag, CatalogRules.TEXT_MAX);
+        }
+        if (!CatalogRules.isBlank(version)) {
+            CatalogRules.connectorVersion(v, "version", version);
+        }
+        v.maxLength("baseVersion", baseVersion, CatalogRules.TEXT_MAX);
+        CatalogRules.className(v, "className", className);
+        CatalogRules.link(v, "projectHomepage", projectHomepage);
+        CatalogRules.link(v, "supportPortal", supportPortal);
+        v.maxLength("bundleDisplayName", bundleDisplayName, CatalogRules.TEXT_MAX);
+        v.maxLength("pathToProject", pathToProject, CatalogRules.TEXT_MAX);
+        // A missing list would clear the connector's capabilities.
+        if (v.required("connectorCapabilities", connectorCapabilities)) {
+            CatalogRules.connectorCapabilities(v, "connectorCapabilities", connectorCapabilities);
+        }
+    }
+}

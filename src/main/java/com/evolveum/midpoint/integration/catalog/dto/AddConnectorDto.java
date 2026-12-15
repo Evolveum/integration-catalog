@@ -8,6 +8,9 @@ package com.evolveum.midpoint.integration.catalog.dto;
 
 import com.evolveum.midpoint.integration.catalog.object.BuildFrameworkType;
 import com.evolveum.midpoint.integration.catalog.object.ConnectorBundle;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedRequest;
 
 import java.util.List;
 
@@ -20,7 +23,7 @@ public record AddConnectorDto(
         Integer existingConnectorId,                                 // connector.id (when linking an existing connector)
         String displayName,                                          // connector.display_name
         String description,                                          // connector.description
-        MaintainerDto maintainer,                                    // connector.maintainer
+        MaintainerInputDto maintainer,                                    // connector.maintainer
         ConnectorBundle.FrameworkType framework,                     // connector_bundle.framework
         ConnectorBundle.LicenseType license,                         // connector_bundle.license
         String projectHomepage,                                      // connector_bundle.project_homepage
@@ -36,4 +39,21 @@ public record AddConnectorDto(
         String connectorVersionFrom,                                 // integration_method_connector.connector_minversion
         String connectorVersionTo,                                   // integration_method_connector.connector_maxversion
         List<IntegrationMethodCapabilityGroupDto> connectorCapabilities // conn_version_capability + items
-) {}
+) implements ValidatedRequest {
+
+    /** A linked connector keeps its own data: only the link (versions, midPoint range) is read then. */
+    @Override
+    public void validate(RequestValidation v) {
+        CatalogRules.midpointRange(v, "midpointMinVersion", midpointMinVersion,
+                "midpointMaxVersion", midpointMaxVersion, false);
+        CatalogRules.connectorVersionRange(v, "connectorVersionFrom", connectorVersionFrom,
+                "connectorVersionTo", connectorVersionTo, false);
+        if (existingConnectorId != null) {
+            return;
+        }
+        CatalogRules.newConnector(v, new CatalogRules.NewConnector(displayName, version, license, framework,
+                buildFramework, maintainer, gitCloneUrl, commitTag, className, projectHomepage, pathToProject,
+                bundleDisplayName));
+        CatalogRules.connectorCapabilities(v, "connectorCapabilities", connectorCapabilities);
+    }
+}

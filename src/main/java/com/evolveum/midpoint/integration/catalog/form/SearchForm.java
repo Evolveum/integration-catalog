@@ -7,8 +7,10 @@
 package com.evolveum.midpoint.integration.catalog.form;
 
 import com.evolveum.midpoint.integration.catalog.object.Application;
-import com.evolveum.midpoint.integration.catalog.object.ApplicationTag;
-import com.evolveum.midpoint.integration.catalog.object.CountryOfOrigin;
+import com.evolveum.midpoint.integration.catalog.dto.MaintainerInputDto;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedRequest;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -20,17 +22,20 @@ import java.util.UUID;
  */
 @Getter
 @Setter
-public class SearchForm {
+public class SearchForm implements ValidatedRequest {
 
     // keyword could be name, displayName, description
     private String keyword;
     private Application.ApplicationLifecycleType lifecycleState;
-    private ApplicationTag applicationTag;
-    private CountryOfOrigin countryOfOrigin;
 
     private String maintainer;
     private UUID applicationId;
-    private String systemVersion;
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.maxLength("keyword", keyword, CatalogRules.TEXT_MAX);
+        v.maxLength("maintainer", maintainer, MaintainerInputDto.USERNAME_MAX);
+    }
 }
 
 

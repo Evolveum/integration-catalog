@@ -7,27 +7,38 @@
 package com.evolveum.midpoint.integration.catalog.dto;
 
 import com.evolveum.midpoint.integration.catalog.object.IntegrationMethod;
-
-import jakarta.validation.constraints.Size;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedRequest;
 
 import java.util.List;
-import java.util.UUID;
 
 public record UploadIntegrationMethodDto(
-        UUID id,                    // integration_method.id (null for new)
         String displayName,         // integration_method.display_name
-        String revision,            // integration_method.revision
         String description,         // integration_method.description
-        @Size(max = IntegrationMethod.LIMITATIONS_MAX)
         String limitations,         // integration_method.limitations
         String tutorial,            // integration_method.tutorial
-        MaintainerDto maintainer,   // integration_method.maintainer; null falls back to the connector's
+        MaintainerInputDto maintainer, // integration_method.maintainer; null falls back to the connector's
         List<Integer> typeIds,      // integration_method_type.id
         Integer midpointMinVersion, // midpoint_version.id (FK for min version)
         Integer midpointMaxVersion, // midpoint_version.id (FK for max version)
-        @Size(max = IntegrationMethod.APP_VERSION_MAX)
         String appMinVersion,       // integration_method.app_minversion (free text)
-        @Size(max = IntegrationMethod.APP_VERSION_MAX)
         String appMaxVersion        // integration_method.app_maxversion (free text)
-) {
+) implements ValidatedRequest {
+
+    /** Whether a maintainer is given at all is checked by {@link UploadIntegrationDto}, which knows the fallback. */
+    @Override
+    public void validate(RequestValidation v) {
+        if (v.required("displayName", displayName)) {
+            v.maxLength("displayName", displayName, CatalogRules.TEXT_MAX);
+        }
+        v.maxLength("description", description, IntegrationMethod.DESCRIPTION_MAX);
+        v.maxLength("limitations", limitations, IntegrationMethod.LIMITATIONS_MAX);
+        v.nested("maintainer", maintainer);
+        CatalogRules.methodTypes(v, "typeIds", typeIds);
+        CatalogRules.midpointRange(v, "midpointMinVersion", midpointMinVersion,
+                "midpointMaxVersion", midpointMaxVersion, true);
+        v.maxLength("appMinVersion", appMinVersion, IntegrationMethod.APP_VERSION_MAX);
+        v.maxLength("appMaxVersion", appMaxVersion, IntegrationMethod.APP_VERSION_MAX);
+    }
 }

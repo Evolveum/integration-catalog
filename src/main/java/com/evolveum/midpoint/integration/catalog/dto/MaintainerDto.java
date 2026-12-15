@@ -9,8 +9,8 @@ package com.evolveum.midpoint.integration.catalog.dto;
 import com.evolveum.midpoint.integration.catalog.object.MaintainerType;
 
 /**
- * A maintainer over the wire, in both directions. Which of {@code username} and
- * {@code organizationName} is filled follows the category, as on the row itself.
+ * A maintainer as the API returns it. Which of {@code username} and {@code organizationName} is
+ * filled follows the category, as on the row itself; requests use {@link MaintainerInputDto}.
  */
 public record MaintainerDto(
         Long id,

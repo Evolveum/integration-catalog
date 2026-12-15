@@ -7,7 +7,8 @@
 package com.evolveum.midpoint.integration.catalog.dto;
 
 import com.evolveum.midpoint.integration.catalog.object.Application;
-import jakarta.validation.constraints.Size;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedRequest;
 
 /**
  * DTO representing the mutable metadata of an application that may be changed
@@ -18,10 +19,22 @@ import jakarta.validation.constraints.Size;
  */
 
 public record UpdateApplicationDto(
-        @Size(max = Application.DISPLAY_NAME_MAX,
-                message = "Display name can be at most " + Application.DISPLAY_NAME_MAX + " characters.")
-        String displayName,
-        @Size(max = Application.DESCRIPTION_MAX,
-                message = "Description can be at most " + Application.DESCRIPTION_MAX + " characters.")
-        String description
-) {}
+        String displayName,     // null keeps the current one
+        String description      // null keeps the current one
+) implements ValidatedRequest {
+
+    /** The edit form's minimum. */
+    public static final int DISPLAY_NAME_MIN = 3;
+
+    @Override
+    public void validate(RequestValidation v) {
+        if (displayName != null) {
+            if (displayName.isBlank() || displayName.trim().length() < DISPLAY_NAME_MIN) {
+                v.reject("displayName", "At least " + DISPLAY_NAME_MIN + " characters.");
+            } else {
+                v.maxLength("displayName", displayName, Application.DISPLAY_NAME_MAX);
+            }
+        }
+        v.maxLength("description", description, Application.DESCRIPTION_MAX);
+    }
+}
