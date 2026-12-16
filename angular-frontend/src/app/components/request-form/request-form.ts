@@ -9,7 +9,6 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApplicationService } from '../../services/application.service';
-import { AuthService } from '../../services/auth.service';
 import { ImCapabilityPicker, imCapabilitiesValid } from '../im-capability-picker/im-capability-picker';
 import { IntegrationMethodObjectCapabilities } from '../../models/application-detail.model';
 
@@ -48,13 +47,19 @@ export class RequestForm implements OnInit {
   protected readonly capabilityGroups = signal<IntegrationMethodObjectCapabilities[]>([]);
   // Capabilities stay optional on a request, but every object given needs at least one Supported.
   protected readonly capabilitiesValid = computed(() => imCapabilitiesValid(this.capabilityGroups()));
+
+  /** Optional, but when given it must look like an address (the backend refuses anything else). */
+  protected contactEmailInvalid(): boolean {
+    const email = this.formData.contactEmail?.trim();
+    return !!email && !/^[^@\s]+@[^@\s]+$/.test(email);
+  }
+
   protected readonly isSubmitting = signal<boolean>(false);
   protected readonly submitSuccess = signal<boolean>(false);
   protected readonly submitError = signal<string | null>(null);
 
   constructor(
-    private applicationService: ApplicationService,
-    private authService: AuthService
+    private applicationService: ApplicationService
   ) {}
 
   ngOnInit(): void {
@@ -103,9 +108,8 @@ export class RequestForm implements OnInit {
       description: this.formData.description,
       integrationNeed: this.formData.integrationNeed,
       systemVersion: this.formData.systemVersion,
-      contactEmail: this.formData.contactEmail,
-      openToCollaborate: this.formData.openToCollaborate,
-      requester: this.authService.currentUser()
+      contactEmail: this.formData.contactEmail.trim(),
+      openToCollaborate: this.formData.openToCollaborate
     };
 
     this.applicationService.submitRequest(request).subscribe({

@@ -153,8 +153,6 @@ export class ApprovalConfirmModal implements OnInit {
     });
 
     this.applicationService.triggerBuildForConnector(this.methodId, {
-      className: connector.className || null,
-      version: connector.version || null,
       integrationMethodRevision: connector.integrationMethodRevision,
       connectorVersionId: connector.connectorVersionId,
       connectorVersionRevision: connector.connectorVersionRevision

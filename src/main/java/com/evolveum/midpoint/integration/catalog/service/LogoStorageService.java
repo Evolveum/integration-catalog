@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -114,8 +115,8 @@ public class LogoStorageService {
         deleteLogoFile(application.getLogoPath());
 
         String safeFileName = generateSafeFileName(file.getOriginalFilename());
-        Path targetPath = getLogoPath(safeFileName);
-        Files.createDirectories(targetPath.getParent());
+        Path targetPath = basePath.resolve(safeFileName);
+        Files.createDirectories(basePath);
         Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
 
         application.setLogoPath(safeFileName);
@@ -149,9 +150,9 @@ public class LogoStorageService {
         if (logoPath == null || logoPath.isBlank()) {
             return null;
         }
-        Path filePath = getLogoPath(logoPath);
-        if (!Files.exists(filePath)) {
-            log.warn("Logo file not found: {}", filePath);
+        Path filePath = storedFile(logoPath);
+        if (filePath == null || !Files.isRegularFile(filePath)) {
+            log.warn("Logo file not found: {}", logoPath);
             return null;
         }
         try {
@@ -162,17 +163,35 @@ public class LogoStorageService {
         }
     }
 
-    public Path getLogoPath(String fileName) {
-        return basePath.resolve(fileName);
+    /**
+     * The stored logo file, or null when the name is anything but a plain file name in the logo
+     * folder: logo_path is read from the database and must never reach a file outside it.
+     */
+    private Path storedFile(String logoPath) {
+        try {
+            Path name = Paths.get(logoPath);
+            Path file = basePath.resolve(name).normalize();
+            if (name.getNameCount() != 1 || name.isAbsolute() || !basePath.equals(file.getParent())) {
+                log.warn("Refused logo path outside the logo folder: {}", logoPath);
+                return null;
+            }
+            return file;
+        } catch (InvalidPathException e) {
+            log.warn("Refused invalid logo path: {}", logoPath);
+            return null;
+        }
     }
 
     private void deleteLogoFile(String logoPath) {
         if (logoPath == null || logoPath.isBlank()) {
             return;
         }
-        Path filePath = getLogoPath(logoPath);
+        Path filePath = storedFile(logoPath);
+        if (filePath == null) {
+            return;
+        }
         try {
-            if (Files.exists(filePath)) {
+            if (Files.isRegularFile(filePath)) {
                 Files.delete(filePath);
                 log.info("Deleted logo file: {}", filePath);
             }

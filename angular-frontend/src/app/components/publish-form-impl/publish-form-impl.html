@@ -89,6 +89,9 @@
                          (input)="connectorVersion.set($any($event.target).value); onFieldChange()"
                          [disabled]="isExistingConnector"
                          placeholder="e.g. 5.0.3">
+                  @if (isConnectorVersionInvalid() && !isExistingConnector) {
+                    <div class="field-error">Invalid format. Start with a number, e.g. 1.0.0, without spaces.</div>
+                  }
                 </div>
               </div>
 
@@ -201,6 +204,9 @@
                          [disabled]="isExistingConnector"
                          placeholder="e.g. https://github.com/Evolveum/connector-ldap">
                 </div>
+                @if (isProjectHomepageInvalid() && !isExistingConnector) {
+                  <div class="field-error">Invalid format. Use a link starting with https:// (or http://).</div>
+                }
               </div>
 
 
@@ -222,7 +228,11 @@
                          [disabled]="isExistingConnector"
                          placeholder="e.g. https://support.evolveum.com">
                 </div>
-                <div class="form-text">Ensure the link is accessible to the intended audience.</div>
+                @if (isSupportPortalInvalid() && !isExistingConnector) {
+                  <div class="field-error">Invalid format. Use a link starting with https:// (or http://).</div>
+                } @else {
+                  <div class="form-text">Ensure the link is accessible to the intended audience.</div>
+                }
               </div>
 
               <!-- Evolveum-hosted: source file + repo ownership + GitHub API key -->
@@ -575,6 +585,10 @@
             </div>
             @if (!connectorVersionFrom().trim()) {
               <div class="field-error">"From version" is required.</div>
+            } @else if (isCompatFromInvalid() || isCompatToInvalid()) {
+              <div class="field-error">Invalid format. Versions start with a number, e.g. 1.0.0, without spaces.</div>
+            } @else if (isCompatRangeReversed()) {
+              <div class="field-error">Invalid range. "To version" cannot be lower than "From version".</div>
             }
             <div class="form-text mb-3">Users can search for this connector by version range.</div>
             @if (!compatInfoDismissed()) {

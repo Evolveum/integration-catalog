@@ -24,6 +24,9 @@ import { MarkdownEditor } from '../markdown-editor/markdown-editor';
 import { MarkdownPipe } from '../../core/markdown.pipe';
 import { BackdropCloseDirective } from '../../directives/backdrop-close.directive';
 import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
+import {
+  isClassNameInvalid, isConnectorVersionInvalid, isGitUrlInvalid, isHttpLinkInvalid
+} from '../../core/connector-field-rules';
 
 type Step = 1 | 2;
 
@@ -172,23 +175,19 @@ export class AddConnectorForm implements OnInit {
     return this.connectorType() === 'java-based';
   }
 
-  protected readonly isGitCloneUrlInvalid = computed(() => {
-    const url = this.devGitCloneUrl();
-    return !!url && !url.trim().endsWith('.git');
-  });
-
-  protected readonly isClassNameInvalid = computed(() => {
-    const name = this.devClassName().trim();
-    if (!name) return false;
-    return name.includes('/') || name.includes('\\') || name.includes(' ') || !name.includes('.');
-  });
+  protected readonly isGitCloneUrlInvalid = computed(() => isGitUrlInvalid(this.devGitCloneUrl()));
+  protected readonly isClassNameInvalid = computed(() => isClassNameInvalid(this.devClassName()));
+  protected readonly isConnectorVersionInvalid = computed(() => isConnectorVersionInvalid(this.connectorVersion()));
+  protected readonly isProjectHomepageInvalid = computed(() => isHttpLinkInvalid(this.devProjectHomepage()));
 
   protected readonly isStep2Valid = computed(() => {
     if (this.selectedCatalogConnector()) return true;
     const base = !!this.connectorName().trim()
       && !!this.connectorVersion().trim()
       && !!this.connectorMaintainer()
-      && !!this.connectorLicense();
+      && !!this.connectorLicense()
+      && !this.isConnectorVersionInvalid()
+      && !this.isProjectHomepageInvalid();
     if (!base) return false;
     const devOk = !!this.devGitCloneUrl().trim()
       && !!this.devCommitTag().trim()
@@ -382,20 +381,21 @@ export class AddConnectorForm implements OnInit {
     this.saveError.set('');
     const cc = this.selectedCatalogConnector();
     const payload: AddConnectorPayload = {
-      existingConnectorId: cc ? cc.id : null,
+      // The connector's own id: cc.id is its bundle's, which can hold several connectors.
+      existingConnectorId: cc ? cc.connectorId : null,
       displayName: this.connectorName(),
       description: this.connectorDescription(),
       maintainer: this.connectorMaintainer()!,
       framework: this.isJavaBasedConnector ? 'JAVA_BASED' : 'LOW_CODE',
       license: this.connectorLicense() || null,
-      projectHomepage: this.devProjectHomepage() || null,
-      gitCloneUrl: this.devGitCloneUrl() || null,
+      projectHomepage: this.devProjectHomepage().trim() || null,
+      gitCloneUrl: this.devGitCloneUrl().trim() || null,
       buildFramework: this.devBuildTool() ? this.devBuildTool().toUpperCase() : null,
       pathToProject: this.devProjectFolderPath() || null,
-      className: this.devClassName() || null,
+      className: this.devClassName().trim() || null,
       // The form no longer asks for a bundle display name; the backend leaves it unset.
       bundleDisplayName: null,
-      version: this.connectorVersion() || null,
+      version: this.connectorVersion().trim() || null,
       commitTag: this.devCommitTag() || null,
       // midPoint range is set on the edit form; connector range via the "Set up compatibility" modal.
       // Backend leaves the method's midPoint version untouched when these are null, and defaults the

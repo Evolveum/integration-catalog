@@ -52,7 +52,7 @@
                   <i class="fa-solid fa-circle-info info-icon-sm"></i>
                 </button>
               </label>
-              <input data-testid="request-app-name" type="text" class="form-control input-width-md" [(ngModel)]="formData.integrationApplicationName" required>
+              <input data-testid="request-app-name" type="text" class="form-control input-width-md" [(ngModel)]="formData.integrationApplicationName" maxlength="255" required>
             </div>
 
             <!-- Row 5 -->
@@ -66,7 +66,7 @@
 
               <!-- Custom dropdown field -->
               <div class="position-relative">
-                <div class="form-control d-flex align-items-center integration-method-trigger"
+                <div data-testid="request-integration-method" class="form-control d-flex align-items-center integration-method-trigger"
                     (click)="toggleIntegrationMethodDropdown()">
                   @if (formData.integrationMethod; as selected) {
                     <span>{{ selected.displayName }}</span>
@@ -79,7 +79,7 @@
                 @if (isIntegrationMethodDropdownOpen()) {
                   <div class="position-absolute w-100 bg-white mt-1 integration-method-dropdown">
                     @for (method of visibleIntegrationMethods; track method.id) {
-                      <label class="d-flex align-items-center integration-method-option"
+                      <label data-testid="request-integration-method-option" class="d-flex align-items-center integration-method-option"
                             [class.integration-method-option-selected]="formData.integrationMethod?.id === method.id"
                             (click)="selectIntegrationMethod(method)">
                         <input type="radio"
@@ -109,7 +109,7 @@
             <!-- Row 8 & 9 -->
             <div class="mb-3">
               <label class="form-label form-label-bold">Application description<span class="text-danger">&nbsp;*</span></label>
-              <textarea data-testid="request-description" class="form-control" rows="3" [(ngModel)]="formData.description" placeholder="Briefly describe the application: what it is and what it is used for." required></textarea>
+              <textarea data-testid="request-description" class="form-control" rows="3" [(ngModel)]="formData.description" placeholder="Briefly describe the application: what it is and what it is used for." maxlength="350" required></textarea>
             </div>
 
             <div class="mb-3">
@@ -126,7 +126,7 @@
                     <i class="fa-solid fa-circle-info info-icon-sm"></i>
                   </button>
                 </label>
-                <input type="text" class="form-control" [(ngModel)]="formData.systemVersion">
+                <input type="text" class="form-control" [(ngModel)]="formData.systemVersion" maxlength="20">
               </div>
               <div class="flex-fill">
                 <label class="form-label form-label-black">
@@ -135,7 +135,11 @@
                     <i class="fa-solid fa-circle-info info-icon-sm"></i>
                   </button>
                 </label>
-                <input type="email" class="form-control" [(ngModel)]="formData.contactEmail">
+                <input type="email" class="form-control" [(ngModel)]="formData.contactEmail" maxlength="50"
+                       [class.is-invalid]="contactEmailInvalid()">
+                @if (contactEmailInvalid()) {
+                  <div class="invalid-feedback">Enter an e-mail address, or leave it empty.</div>
+                }
               </div>
             </div>
 
@@ -174,7 +178,7 @@
             <!-- Configure capabilities -->
             <div class="mb-3">
               <label class="form-label form-label-bold">Configure requested capabilities for:</label>
-              <app-im-capability-picker (capabilitiesChange)="onCapabilitiesChange($event)"></app-im-capability-picker>
+              <app-im-capability-picker [objectClassMaxLength]="30" (capabilitiesChange)="onCapabilitiesChange($event)"></app-im-capability-picker>
             </div>
 
             </div>
@@ -193,7 +197,7 @@
               <button type="button" class="btn btn-cancel" (click)="closeRequestModal()" [disabled]="isSubmitting()">
                 <span class="btn-cancel-text">Cancel</span>
               </button>
-              <button data-testid="request-submit" type="button" class="btn btn-submit" (click)="submitRequest()" [disabled]="isSubmitting() || !formData.integrationApplicationName || !formData.description || !formData.integrationNeed || !capabilitiesValid()">
+              <button data-testid="request-submit" type="button" class="btn btn-submit" (click)="submitRequest()" [disabled]="isSubmitting() || !formData.integrationApplicationName || !formData.integrationMethod || !formData.description || !formData.integrationNeed || contactEmailInvalid() || !capabilitiesValid()">
                 {{ isSubmitting() ? 'Submitting...' : 'Submit request' }}
               </button>
             </div>

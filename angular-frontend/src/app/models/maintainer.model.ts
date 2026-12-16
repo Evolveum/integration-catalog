@@ -14,6 +14,17 @@ export interface Maintainer {
   label: string | null;             // what to show for it; the server fills it in
 }
 
+/** A maintainer as a request sends it: the server refuses the display label, which is output only. */
+export type MaintainerInput = Omit<Maintainer, 'label'>;
+
+export function maintainerInput(maintainer: Maintainer): MaintainerInput;
+export function maintainerInput(maintainer: Maintainer | null): MaintainerInput | null;
+export function maintainerInput(maintainer: Maintainer | null): MaintainerInput | null {
+  if (!maintainer) return null;
+  const { id, username, organizationName, category } = maintainer;
+  return { id, username, organizationName, category };
+}
+
 /** The maintainer of a person, as the maintainer combobox posts one that has no row yet. */
 export function userMaintainer(username: string): Maintainer {
   return { id: null, username, organizationName: null, category: 'USER', label: username };

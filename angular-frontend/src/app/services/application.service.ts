@@ -4,7 +4,7 @@
  * Licensed under the EUPL-1.2 or later.
  */
 
-import { Maintainer } from '../models/maintainer.model';
+import { Maintainer, maintainerInput } from '../models/maintainer.model';
 
 import { Injectable } from '@angular/core';
 import {HttpClient, HttpErrorResponse, HttpParams, HttpResponse} from '@angular/common/http';
@@ -122,7 +122,12 @@ export class ApplicationService {
   }
 
   uploadConnector(payload: UploadConnectorPayload): Observable<string> {
-    return this.http.post<string>(`${environment.apiUrl}/upload/integration`, payload, { responseType: 'text' as 'json' });
+    const body = {
+      ...payload,
+      integrationMethod: { ...payload.integrationMethod, maintainer: maintainerInput(payload.integrationMethod.maintainer) },
+      connector: { ...payload.connector, maintainer: maintainerInput(payload.connector.maintainer) }
+    };
+    return this.http.post<string>(`${environment.apiUrl}/upload/integration`, body, { responseType: 'text' as 'json' });
   }
 
   /**
@@ -262,11 +267,11 @@ export class ApplicationService {
   editIntegrationMethod(
     methodId: string,
     currentRevision: string,
-    payload: { displayName: string; description: string; limitations: string; typeIds: number[] | null; tutorial: string; capabilities: IntegrationMethodObjectCapabilities[]; removeFile: boolean; minorBump: boolean; midpointMinVersion: number | null; midpointMaxVersion: number | null; appMinVersion: string | null; appMaxVersion: string | null; maintainer: Maintainer | null }
+    payload: { displayName: string; description: string; limitations: string; typeIds: number[] | null; tutorial: string; capabilities: IntegrationMethodObjectCapabilities[]; minorBump: boolean; midpointMinVersion: number | null; midpointMaxVersion: number | null; appMinVersion: string | null; appMaxVersion: string | null; maintainer: Maintainer | null }
   ): Observable<string> {
     return this.http.put<string>(
       `${environment.apiUrl}/integration-method/${methodId}/${encodeURIComponent(currentRevision)}`,
-      payload,
+      { ...payload, maintainer: maintainerInput(payload.maintainer) },
       { responseType: 'text' as 'json' }
     );
   }
@@ -355,7 +360,7 @@ export class ApplicationService {
     // revision when the source was a published version.
     return this.http.post(
       `${environment.apiUrl}/integration-method/${versionId}/${encodeURIComponent(revision)}/connectors`,
-      payload,
+      { ...payload, maintainer: maintainerInput(payload.maintainer) },
       { responseType: 'text' }
     );
   }
@@ -376,7 +381,7 @@ export class ApplicationService {
   ): Observable<void> {
     return this.http.put<void>(
       `${environment.apiUrl}/integration-method/${methodId}/${encodeURIComponent(revision)}/connectors/${connectorId}`,
-      payload
+      { ...payload, maintainer: maintainerInput(payload.maintainer) }
     );
   }
 
@@ -507,8 +512,6 @@ export class ApplicationService {
   triggerBuildForConnector(
     methodId: string,
     payload: {
-      className: string | null;
-      version: string | null;
       integrationMethodRevision: string;
       connectorVersionId: string;
       connectorVersionRevision: string;

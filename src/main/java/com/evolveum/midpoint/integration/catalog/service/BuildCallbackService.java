@@ -87,12 +87,12 @@ public class BuildCallbackService {
                     "The connector is published without an artifact URL; its versions cannot get a download link.");
         }
         // The mark is chosen once, when the connector is first published, never added to a published one.
-        if (continueForm.isArtifactUrlless() && !alreadyUrlless
+        if (Boolean.TRUE.equals(continueForm.getArtifactUrlless()) && !alreadyUrlless
                 && !builtConnectors.stream().allMatch(Connector::isNeverPublished)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Only a connector that has not been published yet can be marked as without an artifact URL.");
         }
-        boolean artifactUrlless = continueForm.isArtifactUrlless() || alreadyUrlless;
+        boolean artifactUrlless = Boolean.TRUE.equals(continueForm.getArtifactUrlless()) || alreadyUrlless;
 
         // A missing artifact URL is what reports a connector as lacking build information, so a success
         // without one would leave it reported that way - unless the connector is marked as having none.

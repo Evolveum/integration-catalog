@@ -203,7 +203,7 @@ public class ApplicationService {
     @Transactional
     public String uploadIntegration(UploadIntegrationDto dto, String username) {
         log.info("uploadIntegration");
-        limitApplicationTags(dto.application(), username);
+        dto = limitApplicationTags(dto, username);
         if (dto.connector() != null && dto.connector().existingConnectorId() != null) {
             assertMayLinkConnector(username, dto.connector().existingConnectorId());
         }
@@ -215,14 +215,15 @@ public class ApplicationService {
      * new application, never Featured, and leaves an existing application's tags alone; origins stay
      * open to every contributor.
      */
-    private void limitApplicationTags(Application application, String username) {
-        if (application == null || application.getTags() == null || authService.isSuperuser(username)) {
-            return;
+    private UploadIntegrationDto limitApplicationTags(UploadIntegrationDto dto, String username) {
+        PublishApplicationDto application = dto.application();
+        if (application == null || application.tags() == null || authService.isSuperuser(username)) {
+            return dto;
         }
-        application.setTags(application.getId() != null ? List.of() : application.getTags().stream()
+        return dto.withApplication(application.withTags(application.id() != null ? List.of() : application.tags().stream()
                 .filter(tag -> tag == null || !(ApplicationTag.FEATURED.equalsIgnoreCase(tag.name())
                         && ApplicationTag.ApplicationTagType.COMMON.name().equalsIgnoreCase(tag.tagType())))
-                .toList());
+                .toList()));
     }
 
     /**

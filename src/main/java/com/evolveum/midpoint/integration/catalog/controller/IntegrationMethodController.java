@@ -12,6 +12,7 @@ import com.evolveum.midpoint.integration.catalog.service.AuthService;
 import com.evolveum.midpoint.integration.catalog.service.BundleService;
 import com.evolveum.midpoint.integration.catalog.service.SupportTicketService;
 import com.evolveum.midpoint.integration.catalog.service.TutorialStorageService;
+import com.evolveum.midpoint.integration.catalog.validation.RequestParameters;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -19,7 +20,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
@@ -64,6 +64,12 @@ public class IntegrationMethodController {
         this.authService = authService;
     }
 
+    /** Runs before every handler here: the revision in the path must look like one (1.0), else 400. */
+    @ModelAttribute
+    void checkRevision(@PathVariable String revision) {
+        RequestParameters.revision(revision);
+    }
+
     /** The caller's username, or null for an anonymous read. */
     private static String viewer(Authentication authentication) {
         return authentication != null ? authentication.getName() : null;
@@ -90,7 +96,7 @@ public class IntegrationMethodController {
     public ResponseEntity<String> editIntegrationMethod(
             @PathVariable UUID methodId,
             @PathVariable String revision,
-            @Valid @RequestBody EditIntegrationMethodDto dto,
+            @RequestBody EditIntegrationMethodDto dto,
             Authentication authentication) {
         try {
             String newRevision = applicationService.editIntegrationMethod(methodId, revision, dto, authentication.getName());
@@ -361,6 +367,7 @@ public class IntegrationMethodController {
             @PathVariable String revision,
             @RequestParam("file") MultipartFile file,
             Authentication authentication) {
+        RequestParameters.uploadedFile(file);
         try {
             tutorialStorageService.saveTutorialForRevision(methodId, revision, file, authentication);
             return ResponseEntity.ok().build();
@@ -401,6 +408,7 @@ public class IntegrationMethodController {
             @PathVariable String revision,
             @RequestParam("name") String name,
             Authentication authentication) {
+        RequestParameters.tutorialFileName(name);
         authService.assertCanViewMethod(viewer(authentication), methodId, revision);
         try {
             Path file = tutorialStorageService.resolveTutorialFile(methodId, revision, name);
@@ -469,6 +477,7 @@ public class IntegrationMethodController {
             @PathVariable String revision,
             @RequestParam("name") String name,
             Authentication authentication) {
+        RequestParameters.tutorialFileName(name);
         try {
             tutorialStorageService.deleteTutorialFile(methodId, revision, name, authentication);
             return ResponseEntity.ok().build();

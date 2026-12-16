@@ -33,7 +33,6 @@ export interface IntegrationRequest {
   systemVersion: string;
   contactEmail: string;
   openToCollaborate: boolean;
-  requester: string | null;
 }
 
 /**
@@ -51,7 +50,6 @@ export interface UploadApplicationData {
   id: string | null;   // application.id (null for new)
   displayName: string; // application.display_name
   description: string; // application.description
-  logo: string | null; // application.logo_path (base64 encoded)
   origins: string[];   // country_of_origin.name
   tags: TagWithType[]; // application_tag entries via application_application_tag
 }
@@ -60,10 +58,9 @@ export interface UploadApplicationData {
  * Integration method data for upload payload
  */
 export interface UploadIntegrationMethodData {
-  id: string | null;              // integration_method.id (null for new)
   displayName: string;            // integration_method.display_name
-  revision: string;               // integration_method.revision
   description: string;            // integration_method.description
+  limitations: string;            // integration_method.limitations
   tutorial: string;               // integration_method.tutorial
   maintainer: Maintainer | null;  // integration_method.maintainer
   typeIds: number[];              // integration_method_type.id
@@ -94,14 +91,8 @@ export interface UploadConnectorData {
   // connector.id — link a connector already published in the catalog instead of creating one. Every
   // field above is ignored then, which matches the form disabling them all for an existing connector.
   existingConnectorId: number | null;
-}
-
-/**
- * File item for upload payload
- */
-export interface UploadFileItem {
-  path: string;
-  content: string;
+  connectorMinVersion: string | null; // integration_method_connector.connector_minversion
+  connectorMaxVersion: string | null; // integration_method_connector.connector_maxversion
 }
 
 /**
@@ -120,7 +111,6 @@ export interface UploadConnectorPayload {
   application: UploadApplicationData;
   integrationMethod: UploadIntegrationMethodData;
   connector: UploadConnectorData;
-  files: UploadFileItem[];
   integrationMethodCapabilities: IntegrationMethodObjectCapabilities[];
   connectorCapabilities: IntegrationMethodCapabilityGroup[];
 }

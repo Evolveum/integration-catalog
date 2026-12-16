@@ -38,6 +38,8 @@ function newEntry(): Entry {
 })
 export class ImCapabilityPicker implements OnInit, OnChanges {
   @Input() initialCapabilities: IntegrationMethodObjectCapabilities[] = [];
+  /** The backend's limit: 255 for a method's objects, 30 for a request's. */
+  @Input() objectClassMaxLength = 255;
   @Output() capabilitiesChange = new EventEmitter<IntegrationMethodObjectCapabilities[]>();
 
   protected readonly stateOptions: { value: CapabilityState; label: string; icon: string }[] = [
@@ -100,7 +102,7 @@ export class ImCapabilityPicker implements OnInit, OnChanges {
 
   private emit(): void {
     this.capabilitiesChange.emit(this.entries()
-      // A row without a name is not an object yet (the backend skips a blank one too).
+      // A row without a name is not an object yet (the backend refuses a blank one).
       .filter(e => e.objectClass.trim())
       .map(e => ({
         objectClass: e.objectClass,

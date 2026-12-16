@@ -7,6 +7,7 @@
 package com.evolveum.midpoint.integration.catalog.service;
 
 import com.evolveum.midpoint.integration.catalog.dto.MaintainerDto;
+import com.evolveum.midpoint.integration.catalog.dto.MaintainerInputDto;
 import com.evolveum.midpoint.integration.catalog.object.*;
 import com.evolveum.midpoint.integration.catalog.repository.AuthorRepository;
 import com.evolveum.midpoint.integration.catalog.repository.MaintainerRepository;
@@ -56,7 +57,7 @@ public class OwnershipService {
      * author is recorded for the audit trail only - {@link AuthService} grants nothing for it.
      * When the connector pipeline publishes, the author is the person it names instead.
      */
-    public void stampNew(SetOwnership item, String username, MaintainerDto requestedMaintainer) {
+    public void stampNew(SetOwnership item, String username, MaintainerInputDto requestedMaintainer) {
         JenkinsPublisher publisher = JenkinsPublisher.current();
         if (publisher != null) {
             stampAuthor(item, requiredAuthorUsername(publisher), requiredAuthorEmail(publisher));
@@ -106,7 +107,7 @@ public class OwnershipService {
      * @throws IllegalArgumentException when the request names a maintainer that cannot be built
      * @throws IllegalStateException when a seeded row it asks for is missing from the database
      */
-    public void assignMaintainer(SetOwnership item, MaintainerDto requestedMaintainer) {
+    public void assignMaintainer(SetOwnership item, MaintainerInputDto requestedMaintainer) {
         if (requestedMaintainer == null) {
             throw new IllegalArgumentException("An item cannot be written without a maintainer");
         }
