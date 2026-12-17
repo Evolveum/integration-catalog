@@ -6,7 +6,7 @@
 
 package com.evolveum.midpoint.integration.catalog.service;
 
-import com.evolveum.midpoint.integration.catalog.dto.MaintainerDto;
+import com.evolveum.midpoint.integration.catalog.dto.MaintainerInputDto;
 import com.evolveum.midpoint.integration.catalog.object.Author;
 import com.evolveum.midpoint.integration.catalog.object.IntegrationMethod;
 import com.evolveum.midpoint.integration.catalog.object.Maintainer;
@@ -108,8 +108,8 @@ class OwnershipServiceTest {
         return linked;
     }
 
-    private static MaintainerDto dtoOf(Maintainer row) {
-        return new MaintainerDto(row.getId(), row.getUsername(), null, row.getCategory(), null);
+    private static MaintainerInputDto dtoOf(Maintainer row) {
+        return new MaintainerInputDto(row.getId(), row.getUsername(), null, row.getCategory());
     }
 
     @Test
@@ -131,7 +131,7 @@ class OwnershipServiceTest {
         IntegrationMethod method = new IntegrationMethod();
 
         ownershipService.assignMaintainer(method,
-                new MaintainerDto(null, null, "evolveum", MaintainerType.ORG, "Evolveum"));
+                new MaintainerInputDto(null, null, "evolveum", MaintainerType.ORG));
 
         assertSame(linked, method.getMaintainer());
     }
@@ -161,7 +161,7 @@ class OwnershipServiceTest {
         when(maintainerRepository.save(ownRow)).thenReturn(ownRow);
         IntegrationMethod method = new IntegrationMethod();
 
-        ownershipService.assignMaintainer(method, new MaintainerDto(null, null, "acme", MaintainerType.ORG, "Acme"));
+        ownershipService.assignMaintainer(method, new MaintainerInputDto(null, null, "acme", MaintainerType.ORG));
 
         assertSame(ownRow, method.getMaintainer());
     }
@@ -220,7 +220,7 @@ class OwnershipServiceTest {
         return evolveum;
     }
 
-    private static final MaintainerDto EVOLVEUM = new MaintainerDto(null, null, null, MaintainerType.EVOLVEUM, null);
+    private static final MaintainerInputDto EVOLVEUM = new MaintainerInputDto(null, null, null, MaintainerType.EVOLVEUM);
 
     @Test
     void pipelineMayPublishAsEvolveum() {

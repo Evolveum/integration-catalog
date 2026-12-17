@@ -208,7 +208,8 @@ public class LogoStorageService {
 
     public boolean logoExists(String logoPath) {
         if (logoPath == null || logoPath.isBlank()) return false;
-        return Files.exists(getLogoPath(logoPath));
+        Path file = storedFile(logoPath);
+        return file != null && Files.exists(file);
     }
 
     public String getBasePath() {

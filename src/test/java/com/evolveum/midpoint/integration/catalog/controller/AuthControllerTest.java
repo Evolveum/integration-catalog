@@ -59,6 +59,10 @@ class AuthControllerTest {
     @MockitoBean
     private AuthService authService;
 
+    /** Needed by RequestValidationAdvice, which the slice picks up. */
+    @MockitoBean
+    private com.evolveum.midpoint.integration.catalog.validation.ReferenceData referenceData;
+
     @MockitoBean
     private MyItemsService myItemsService;
 

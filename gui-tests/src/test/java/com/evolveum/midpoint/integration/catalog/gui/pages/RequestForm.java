@@ -23,6 +23,9 @@ public final class RequestForm {
         ui.fill("request-app-name", applicationName);
         ui.fill("request-description", description);
         ui.fill("request-integration-need", integrationNeed);
+        // Required: Submit stays disabled until a method is picked.
+        ui.click("request-integration-method");
+        ui.clickFirst("request-integration-method-option");
         ui.fill("im-capability-object-name", OBJECT_CLASS);
         ui.clickFirst("im-capability-state-yes");
         ui.click("request-submit");

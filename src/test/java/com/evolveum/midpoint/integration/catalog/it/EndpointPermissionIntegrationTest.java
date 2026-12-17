@@ -225,9 +225,9 @@ class EndpointPermissionIntegrationTest extends AbstractCatalogIntegrationTest {
         Integer methodType = jdbc.queryForObject("select min(id) from integration_method_type", Integer.class);
         String maintainer = "{\"category\": \"USER\", \"username\": \"" + username + "\"}";
         return """
-                {"application": {"id": %s, "displayName": "%s", "description": "IT", "logo": null,
+                {"application": {"id": %s, "displayName": "%s", "description": "IT",
                                  "origins": %s, "tags": %s},
-                 "integrationMethod": {"id": null, "displayName": "IT method", "revision": "1.0",
+                 "integrationMethod": {"displayName": "IT method",
                                        "description": "IT", "limitations": "", "tutorial": "",
                                        "maintainer": %s, "typeIds": [%d],
                                        "midpointMinVersion": %d, "midpointMaxVersion": null,
@@ -239,7 +239,7 @@ class EndpointPermissionIntegrationTest extends AbstractCatalogIntegrationTest {
                                "className": "com.example.it.Endpoint%s", "version": "1.0.0", "commitTag": "v1",
                                "bundleDisplayName": null, "existingConnectorId": %s,
                                "connectorMinVersion": "1.0.0", "connectorMaxVersion": null},
-                 "files": [], "integrationMethodCapabilities": [], "connectorCapabilities": []}
+                 "integrationMethodCapabilities": [], "connectorCapabilities": []}
                 """.formatted(applicationIdJson, uniqueDisplayName("Endpoint"), originsJson, tagsJson,
                 maintainer, methodType, midpointVersion, maintainer,
                 UUID.randomUUID().toString().replace("-", ""), existingConnectorId);

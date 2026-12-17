@@ -188,9 +188,9 @@ class RejectedRevisionCleanupIntegrationTest extends AbstractCatalogIntegrationT
         Integer methodType = jdbc.queryForObject("select min(id) from integration_method_type", Integer.class);
         String maintainer = "{\"category\": \"USER\", \"username\": \"" + OWNER_NAME + "\"}";
         String body = """
-                {"application": {"id": %s, "displayName": "%s", "description": "IT", "logo": null,
+                {"application": {"id": %s, "displayName": "%s", "description": "IT",
                                  "origins": [], "tags": []},
-                 "integrationMethod": {"id": null, "displayName": "IT method", "revision": "1.0",
+                 "integrationMethod": {"displayName": "IT method",
                                        "description": "IT", "limitations": "", "tutorial": "",
                                        "maintainer": %s, "typeIds": [%d],
                                        "midpointMinVersion": %d, "midpointMaxVersion": null,
@@ -202,7 +202,7 @@ class RejectedRevisionCleanupIntegrationTest extends AbstractCatalogIntegrationT
                                "className": "com.example.it.Cleanup%s", "version": "1.0.0", "commitTag": "v1",
                                "bundleDisplayName": null, "existingConnectorId": null,
                                "connectorMinVersion": "1.0.0", "connectorMaxVersion": null},
-                 "files": [], "integrationMethodCapabilities": [], "connectorCapabilities": []}
+                 "integrationMethodCapabilities": [], "connectorCapabilities": []}
                 """.formatted(applicationId == null ? "null" : "\"" + applicationId + "\"",
                 uniqueDisplayName("Cleanup"), maintainer, methodType, midpointVersion, maintainer,
                 UUID.randomUUID().toString().replace("-", ""));
