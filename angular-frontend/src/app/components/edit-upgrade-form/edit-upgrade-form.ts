@@ -32,6 +32,7 @@ import { LIMITATIONS_MAX } from '../../core/integration-method-limits';
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownPipe } from '../../core/markdown.pipe';
 import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
+import { isConnectorVersionInvalid } from '../../core/connector-field-rules';
 
 @Component({
   selector: 'app-edit-upgrade-form',
@@ -651,8 +652,11 @@ export class EditUpgradeForm implements OnInit, OnDestroy {
     return this.compareVersions(to, from) < 0;
   });
 
+  protected readonly isCompatFormatInvalid = computed(() =>
+    isConnectorVersionInvalid(this.compatFrom()) || isConnectorVersionInvalid(this.compatTo()));
+
   protected readonly isCompatValid = computed(() =>
-    !!this.compatFrom().trim() && !this.isCompatRangeInvalid()
+    !!this.compatFrom().trim() && !this.isCompatFormatInvalid() && !this.isCompatRangeInvalid()
   );
 
   protected openCompatibility(connector: ImplementationListItem): void {
@@ -776,7 +780,6 @@ export class EditUpgradeForm implements OnInit, OnDestroy {
         typeIds: this.chosenMethodTypeIds(),
         tutorial,
         capabilities,
-        removeFile: false,
         // "Save" (major=false) is a minor in-place bump; "Save as new version" (major=true) is a major bump.
         minorBump: !major,
         midpointMinVersion: this.midpointMinVersionId(),

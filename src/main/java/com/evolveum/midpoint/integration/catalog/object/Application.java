@@ -6,7 +6,7 @@
 
 package com.evolveum.midpoint.integration.catalog.object;
 
-import com.evolveum.midpoint.integration.catalog.dto.ApplicationTagDto;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -53,6 +53,8 @@ public class Application {
 
     private String description;
 
+    /** Set only by LogoStorageService; a client-sent value would be a path on the server's disk. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @Column(name = "logo_path")
     private String logoPath;
 
@@ -80,12 +82,6 @@ public class Application {
 
     @OneToMany(mappedBy = "application", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<ApplicationOrigin> applicationOrigins;
-
-    @Transient
-    private List<String> origins;
-
-    @Transient
-    private List<ApplicationTagDto> tags;
 
     public Application addIntegrationMethod(IntegrationMethod integrationMethod) {
         if (integrationMethods == null) {

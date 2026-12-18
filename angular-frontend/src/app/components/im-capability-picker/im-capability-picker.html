@@ -42,7 +42,7 @@
             <label class="imcp-field-label" [for]="'im-cp-oc-' + i">Object Name</label>
             <input data-testid="im-capability-object-name" type="text" class="form-control imcp-name-input" placeholder="e.g. Account"
                    [id]="'im-cp-oc-' + i" [name]="'im-cp-oc-' + i"
-                   [value]="entry.objectClass"
+                   [value]="entry.objectClass" [attr.maxlength]="objectClassMaxLength"
                    (input)="updateObjectClass(i, $any($event.target).value)">
 
             <div class="imcp-field-label mt-3">Capabilities</div>

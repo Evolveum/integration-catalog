@@ -115,7 +115,6 @@
 			<groupId>tools.jackson.core</groupId>
 			<artifactId>jackson-databind</artifactId>
 			<version>3.2.3</version>
-			<scope>runtime</scope>
 		</dependency>
 		<dependency>
 			<groupId>tools.jackson.core</groupId>

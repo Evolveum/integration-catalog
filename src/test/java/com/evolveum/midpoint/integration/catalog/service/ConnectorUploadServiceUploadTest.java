@@ -9,7 +9,8 @@ package com.evolveum.midpoint.integration.catalog.service;
 import com.evolveum.midpoint.integration.catalog.configuration.GithubProperties;
 import com.evolveum.midpoint.integration.catalog.configuration.JenkinsProperties;
 import com.evolveum.midpoint.integration.catalog.configuration.TraceHeaders;
-import com.evolveum.midpoint.integration.catalog.dto.MaintainerDto;
+import com.evolveum.midpoint.integration.catalog.dto.MaintainerInputDto;
+import com.evolveum.midpoint.integration.catalog.dto.PublishApplicationDto;
 import com.evolveum.midpoint.integration.catalog.dto.UploadConnectorDto;
 import com.evolveum.midpoint.integration.catalog.dto.UploadIntegrationDto;
 import com.evolveum.midpoint.integration.catalog.dto.UploadIntegrationMethodDto;
@@ -44,8 +45,8 @@ import static org.mockito.Mockito.verify;
 class ConnectorUploadServiceUploadTest {
 
     private static final String USERNAME = "u3";
-    private static final MaintainerDto MAINTAINER =
-            new MaintainerDto(null, USERNAME, null, MaintainerType.USER, USERNAME);
+    private static final MaintainerInputDto MAINTAINER =
+            new MaintainerInputDto(null, USERNAME, null, MaintainerType.USER);
 
     @Mock private ApplicationRepository applicationRepository;
     @Mock private IntegrationMethodRepository integrationMethodRepository;
@@ -113,11 +114,10 @@ class ConnectorUploadServiceUploadTest {
     }
 
     private static UploadIntegrationDto uploadWithNewConnector() {
-        Application application = new Application();
-        application.setDisplayName("PeopleSoft");
+        PublishApplicationDto application = new PublishApplicationDto(null, "PeopleSoft", null, null, null);
 
         UploadIntegrationMethodDto method = new UploadIntegrationMethodDto(
-                null, "PeopleSoft via HCM connector", "1.0", "Method description", null,
+                "PeopleSoft via HCM connector", "Method description", null,
                 null, MAINTAINER, List.of(), 5, 9, null, null);
 
         UploadConnectorDto connector = new UploadConnectorDto(
@@ -127,6 +127,6 @@ class ConnectorUploadServiceUploadTest {
                 "https://example.org/hcm.git", "com.evolveum.polygon.connector.hcm.HcmConnector",
                 null, "v1.0.0", "HCM bundle", null, "1.0.0", null);
 
-        return new UploadIntegrationDto(application, method, connector, List.of(), List.of(), List.of());
+        return new UploadIntegrationDto(application, method, connector, List.of(), List.of());
     }
 }

@@ -144,6 +144,9 @@
                          (input)="connectorVersion.set($any($event.target).value)"
                          [disabled]="isExistingConnector"
                          placeholder="e.g. 1.0.0">
+                  @if (isConnectorVersionInvalid() && !isExistingConnector) {
+                    <div class="field-error">Invalid format. Start with a number, e.g. 1.0.0, without spaces.</div>
+                  }
                 </div>
               </div>
 
@@ -257,6 +260,9 @@
                          [disabled]="isExistingConnector"
                          placeholder="e.g. https://github.com/Evolveum/connector-ldap">
                 </div>
+                @if (isProjectHomepageInvalid() && !isExistingConnector) {
+                  <div class="field-error">Invalid format. Use a link starting with https:// (or http://).</div>
+                }
               </div>
 
 

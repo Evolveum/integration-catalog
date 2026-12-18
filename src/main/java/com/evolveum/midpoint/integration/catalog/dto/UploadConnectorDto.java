@@ -8,7 +8,9 @@ package com.evolveum.midpoint.integration.catalog.dto;
 
 import com.evolveum.midpoint.integration.catalog.object.BuildFrameworkType;
 import com.evolveum.midpoint.integration.catalog.object.ConnectorBundle;
-import com.evolveum.midpoint.integration.catalog.object.Maintainer;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedRequest;
 
 /** The connector half of a publish request. */
 public record UploadConnectorDto(
@@ -18,7 +20,7 @@ public record UploadConnectorDto(
         ConnectorBundle.LicenseType license,     // connector_bundle.license
         BuildFrameworkType buildFramework,       // connector_bundle.build_framework
         String description,                      // connector.description
-        MaintainerDto maintainer,                // connector.maintainer
+        MaintainerInputDto maintainer,           // connector.maintainer
         String projectHomepage,                  // connector_bundle.project_homepage
         String ticketingSystemLink,              // connector_bundle.ticketing_link
         String gitCloneUrl,                      // connector_bundle.git_clone_ulr
@@ -29,5 +31,23 @@ public record UploadConnectorDto(
         Integer existingConnectorId,             // connector.id (when linking a connector already published)
         String connectorMinVersion,              // integration_method_connector.connector_min_version
         String connectorMaxVersion               // integration_method_connector.connector_max_version
-) {
+) implements ValidatedRequest {
+
+    /**
+     * A connector already in the catalog is linked as it is: only the link's version range (and
+     * the maintainer, the method's fallback) is read, so only that is checked.
+     */
+    @Override
+    public void validate(RequestValidation v) {
+        CatalogRules.connectorVersionRange(v, "connectorMinVersion", connectorMinVersion,
+                "connectorMaxVersion", connectorMaxVersion, true);
+        if (existingConnectorId != null) {
+            v.nested("maintainer", maintainer);
+            return;
+        }
+        CatalogRules.newConnector(v, new CatalogRules.NewConnector(displayName, version, license, framework,
+                buildFramework, maintainer, gitCloneUrl, commitTag, className, projectHomepage, pathToProject,
+                bundleDisplayName));
+        CatalogRules.link(v, "ticketingSystemLink", ticketingSystemLink);
+    }
 }

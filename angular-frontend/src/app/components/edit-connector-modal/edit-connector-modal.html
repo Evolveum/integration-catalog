@@ -52,6 +52,9 @@
                        [value]="connectorVersion()"
                        (input)="connectorVersion.set($any($event.target).value)"
                        placeholder="e.g. 1.0.0">
+                @if (isConnectorVersionInvalid()) {
+                  <div class="field-error">Invalid format. Start with a number, e.g. 1.0.0, without spaces.</div>
+                }
               </div>
             </div>
 
@@ -166,6 +169,9 @@
                        (input)="devProjectHomepage.set($any($event.target).value)"
                        placeholder="e.g. https://github.com/Evolveum/connector-ldap">
               </div>
+              @if (isProjectHomepageInvalid()) {
+                <div class="field-error">Invalid format. Use a link starting with https:// (or http://).</div>
+              }
             </div>
 
 
@@ -184,6 +190,9 @@
                        (input)="devSupportPortal.set($any($event.target).value)"
                        placeholder="e.g. https://support.evolveum.com">
               </div>
+              @if (isSupportPortalInvalid()) {
+                <div class="field-error">Invalid format. Use a link starting with https:// (or http://).</div>
+              }
             </div>
 
             <!-- Build tool (java-based only) -->

@@ -17,6 +17,9 @@ import { ImplementationListItem } from '../../models/implementation-list-item.mo
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownEditor } from '../markdown-editor/markdown-editor';
 import { BackdropCloseDirective } from '../../directives/backdrop-close.directive';
+import {
+  isClassNameInvalid, isConnectorVersionInvalid, isGitUrlInvalid, isHttpLinkInvalid
+} from '../../core/connector-field-rules';
 
 /** Payload sent to updateConnector — also emitted for staging when deferSave is on. */
 export interface ConnectorEditPayload {
@@ -107,21 +110,20 @@ export class EditConnectorModal implements OnInit {
   protected readonly licenseTypes = inject(LicenseTypeService);
 
   // ── Validation ────────────────────────────────────────────
-  protected readonly isGitCloneUrlInvalid = computed(() => {
-    const url = this.devGitCloneUrl();
-    return !!url && !url.trim().endsWith('.git');
-  });
-
-  protected readonly isClassNameInvalid = computed(() => {
-    const name = this.devClassName().trim();
-    if (!name) return false;
-    return name.includes('/') || name.includes('\\') || name.includes(' ') || !name.includes('.');
-  });
+  protected readonly isGitCloneUrlInvalid = computed(() => isGitUrlInvalid(this.devGitCloneUrl()));
+  protected readonly isClassNameInvalid = computed(() => isClassNameInvalid(this.devClassName()));
+  /** Blank keeps the stored version. */
+  protected readonly isConnectorVersionInvalid = computed(() => isConnectorVersionInvalid(this.connectorVersion()));
+  protected readonly isProjectHomepageInvalid = computed(() => isHttpLinkInvalid(this.devProjectHomepage()));
+  protected readonly isSupportPortalInvalid = computed(() => isHttpLinkInvalid(this.devSupportPortal()));
 
   protected readonly isValid = computed(() => {
     const base = !!this.connectorName().trim()
       && !!this.connectorMaintainer()
-      && !!this.connectorLicense();
+      && !!this.connectorLicense()
+      && !this.isConnectorVersionInvalid()
+      && !this.isProjectHomepageInvalid()
+      && !this.isSupportPortalInvalid();
     if (!base) return false;
     const devOk = !!this.devGitCloneUrl().trim()
       && !!this.devCommitTag().trim()
@@ -246,12 +248,12 @@ export class EditConnectorModal implements OnInit {
       description: this.connectorDescription(),
       maintainer: this.connectorMaintainer()!,
       license: this.connectorLicense() || null,
-      projectHomepage: this.devProjectHomepage() || null,
-      supportPortal: this.devSupportPortal() || null,
-      gitCloneUrl: this.devGitCloneUrl() || null,
+      projectHomepage: this.devProjectHomepage().trim() || null,
+      supportPortal: this.devSupportPortal().trim() || null,
+      gitCloneUrl: this.devGitCloneUrl().trim() || null,
       buildFramework: this.devBuildTool() ? this.devBuildTool().toUpperCase() : null,
       pathToProject: this.devProjectFolderPath() || null,
-      className: this.devClassName() || null,
+      className: this.devClassName().trim() || null,
       bundleDisplayName: this.connectorBundleName() || null,
       commitTag: this.devCommitTag() || null,
       version: this.connectorVersion().trim() || null,

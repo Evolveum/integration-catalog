@@ -8,6 +8,7 @@ import { Component, Input, Output, EventEmitter, OnChanges } from '@angular/core
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApplicationService, ConnectorWithoutDownload } from '../../services/application.service';
+import { isClassNameInvalid, isConnectorVersionInvalid, isHttpLinkInvalid } from '../../core/connector-field-rules';
 
 /**
  * Standalone popup modal for manually filling in connector build information.
@@ -75,15 +76,28 @@ export class ManualFillModal implements OnChanges {
       this.errorMessage = 'Download link is required unless the connector is without an artifact URL.';
       return;
     }
+    // The same formats the backend holds these to.
+    if (isConnectorVersionInvalid(this.version)) {
+      this.errorMessage = 'The version must start with a number, e.g. 1.0.0, without spaces.';
+      return;
+    }
+    if (isClassNameInvalid(this.className)) {
+      this.errorMessage = 'The class name must be a full Java class name, e.g. com.example.MyConnector.';
+      return;
+    }
+    if (!this.artifactUrlless && isHttpLinkInvalid(this.downloadLink)) {
+      this.errorMessage = 'The download link must start with https:// (or http://).';
+      return;
+    }
 
     this.submitting = true;
     this.errorMessage = null;
     this.hadError = false;
 
     const verifyPayload = {
-      bundleName: this.bundleName,
-      version: this.version,
-      className: this.className,
+      bundleName: this.bundleName.trim(),
+      version: this.version.trim(),
+      className: this.className.trim(),
       integrationMethodRevision: this.connector.integrationMethodRevision,
       connectorVersionId: this.connector.connectorVersionId,
       connectorVersionRevision: this.connector.connectorVersionRevision
@@ -94,12 +108,12 @@ export class ManualFillModal implements OnChanges {
       next: (result) => {
         // Step 2: continue
         this.applicationService.continueBuild(this.methodId, {
-          connectorBundle: this.bundleName,
-          connectorVersion: this.version,
+          connectorBundle: this.bundleName.trim(),
+          connectorVersion: this.version.trim(),
           integrationMethodRevision: this.connector.integrationMethodRevision,
           publishTime: null,
-          downloadLink: this.artifactUrlless ? null : this.downloadLink || null,
-          connectorClass: this.className,
+          downloadLink: this.artifactUrlless ? null : this.downloadLink.trim() || null,
+          connectorClass: this.className.trim(),
           capability: null,
           connectorVersionId: this.connector.connectorVersionId,
           connectorVersionRevision: this.connector.connectorVersionRevision,

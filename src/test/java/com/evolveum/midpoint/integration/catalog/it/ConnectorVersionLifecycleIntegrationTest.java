@@ -172,9 +172,9 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
         Integer midpointVersion = jdbc.queryForObject("select min(id) from midpoint_version", Integer.class);
         Integer methodType = jdbc.queryForObject("select min(id) from integration_method_type", Integer.class);
         String body = """
-                {"application": {"id": null, "displayName": "%s", "description": "IT", "logo": null,
+                {"application": {"id": null, "displayName": "%s", "description": "IT",
                                  "origins": [], "tags": []},
-                 "integrationMethod": {"id": null, "displayName": "IT method", "revision": "1.0",
+                 "integrationMethod": {"displayName": "IT method",
                                        "description": "IT", "limitations": "", "tutorial": "",
                                        "maintainer": {"category": "COMMUNITY"}, "typeIds": [%d],
                                        "midpointMinVersion": %d, "midpointMaxVersion": null,
@@ -187,7 +187,7 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
                                "version": "%s", "commitTag": "v1", "bundleDisplayName": null,
                                "existingConnectorId": null, "connectorMinVersion": "%s",
                                "connectorMaxVersion": null},
-                 "files": [], "integrationMethodCapabilities": [], "connectorCapabilities": []}
+                 "integrationMethodCapabilities": [], "connectorCapabilities": []}
                 """.formatted(uniqueDisplayName("Connector flow"), methodType, midpointVersion,
                 GIT_CLONE_URL, CLASS_NAME, connectorVersion, connectorVersion);
         String response = mockMvc.perform(post("/api/upload/integration")
@@ -206,14 +206,19 @@ class ConnectorVersionLifecycleIntegrationTest extends AbstractCatalogIntegratio
         return new Published(UUID.fromString(ids[0]), methodId, bundleName);
     }
 
-    /** "Save" (minor) or "Save as new version" (major) of the edit form; returns the new revision. */
+    /**
+     * "Save" (minor) or "Save as new version" (major) of the edit form, which sends the whole
+     * method as published; returns the new revision.
+     */
     private String editMethod(Published im, String revision, boolean minorBump) throws Exception {
+        Integer midpointVersion = jdbc.queryForObject("select min(id) from midpoint_version", Integer.class);
+        Integer methodType = jdbc.queryForObject("select min(id) from integration_method_type", Integer.class);
         String body = """
                 {"displayName": "IT method", "description": "IT", "limitations": "", "tutorial": "",
-                 "typeIds": null, "capabilities": [], "removeFile": false, "minorBump": %s,
-                 "midpointMinVersion": null, "midpointMaxVersion": null,
-                 "appMinVersion": null, "appMaxVersion": null, "maintainer": null}
-                """.formatted(minorBump);
+                 "typeIds": [%d], "capabilities": [], "minorBump": %s,
+                 "midpointMinVersion": %d, "midpointMaxVersion": null,
+                 "appMinVersion": null, "appMaxVersion": null, "maintainer": {"category": "COMMUNITY"}}
+                """.formatted(methodType, minorBump, midpointVersion);
         return mockMvc.perform(put("/api/integration-method/{id}/{rev}", im.methodId(), revision)
                         .with(SUPERUSER).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(body))

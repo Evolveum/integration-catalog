@@ -106,11 +106,14 @@ public abstract class AbstractCatalogIntegrationTest {
      * @return the response body
      */
     protected String createRequest(String displayName, RequestPostProcessor requester) throws Exception {
+        Integer methodType = jdbc.queryForObject("select min(id) from integration_method_type", Integer.class);
         String body = """
                 {"integrationApplicationName": "%s",
                  "description": "Created by an integration test",
-                 "integrationNeed": "Provision accounts"}
-                """.formatted(displayName);
+                 "integrationNeed": "Provision accounts",
+                 "integrationMethodTypeId": %d,
+                 "openToCollaborate": false}
+                """.formatted(displayName, methodType);
         MvcResult result = mockMvc.perform(post("/api/requests")
                         .with(requester).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(body))

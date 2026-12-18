@@ -7,6 +7,8 @@
 package com.evolveum.midpoint.integration.catalog.controller;
 
 import com.evolveum.midpoint.integration.catalog.configuration.TraceHeaders;
+import com.evolveum.midpoint.integration.catalog.validation.InvalidField;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidationException;
 
 import io.micrometer.tracing.TraceContext;
 import io.micrometer.tracing.Tracer;
@@ -16,15 +18,22 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.web.error.ErrorAttributeOptions;
 import org.springframework.boot.web.error.ErrorAttributeOptions.Include;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -91,6 +100,46 @@ class ClientErrorAttributesTest {
 
         assertThat(body.get("message")).isEqualTo(missing.getBody().getDetail());
         assertNoExceptionDetails(body);
+    }
+
+    @Test
+    void invalidRequestListsEveryRejectedField() {
+        List<InvalidField> invalid = List.of(
+                new InvalidField("displayName", "Required."),
+                new InvalidField("tags[0].name", "At most 255 characters."));
+
+        Map<String, Object> body = errorBody(400, new RequestValidationException(invalid));
+
+        assertThat(body.get("message")).isEqualTo(RequestValidationException.MESSAGE);
+        assertThat(body.get("errors")).isEqualTo(invalid);
+    }
+
+    @Test
+    void unknownFieldIsNamedWithItsPath() {
+        Map<String, Object> body = errorBody(400, unreadable("{\"tags\":[{\"name\":\"x\",\"bogus\":1}]}"));
+
+        assertThat(body.get("errors")).isEqualTo(List.of(new InvalidField("tags[0].bogus", "Unknown field.")));
+        assertThat(body.toString()).doesNotContain("Exception", "tools.jackson");
+    }
+
+    @Test
+    void valueOfTheWrongTypeIsNamedWithItsPath() {
+        Map<String, Object> body = errorBody(400, unreadable("{\"count\":\"many\"}"));
+
+        assertThat(body.get("errors")).isEqualTo(List.of(new InvalidField("count", "Invalid value.")));
+    }
+
+    /** The exception Spring raises when Jackson cannot read the body. */
+    private static HttpMessageNotReadableException unreadable(String json) {
+        JsonMapper mapper = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+        JacksonException cause = catchThrowableOfType(JacksonException.class, () -> mapper.readValue(json, Body.class));
+        return new HttpMessageNotReadableException("JSON parse error", cause, new MockHttpInputMessage(new byte[0]));
+    }
+
+    record Body(List<Tag> tags, Integer count) {
+    }
+
+    record Tag(String name) {
     }
 
     private void servedUnderTrace() {

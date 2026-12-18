@@ -24,6 +24,9 @@ import { COMMIT_HELP_STEPS, COMMIT_HELP_TITLE } from '../download-info-modal/com
 import { LinksService } from '../../services/links.service';
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownEditor } from '../markdown-editor/markdown-editor';
+import {
+  isClassNameInvalid, isConnectorVersionInvalid, isGitUrlInvalid, isHttpLinkInvalid, isVersionRangeReversed
+} from '../../core/connector-field-rules';
 
 export interface ReviewSummary {
   applicationId: string | null;
@@ -181,8 +184,14 @@ export class PublishFormImpl implements OnInit, OnChanges {
   /** Both "from" versions are the ones the method is stated to have been tested with, so both are required. */
   protected get isCompatibilityStepValid(): boolean {
     return this.midpointMinVersionId() !== null && !this.isMidpointVersionRangeInvalid()
-            && this.connectorVersionFrom().trim() !== '';
+            && this.connectorVersionFrom().trim() !== ''
+            && !this.isCompatFromInvalid() && !this.isCompatToInvalid() && !this.isCompatRangeReversed();
   }
+
+  protected readonly isCompatFromInvalid = computed(() => isConnectorVersionInvalid(this.connectorVersionFrom()));
+  protected readonly isCompatToInvalid = computed(() => isConnectorVersionInvalid(this.connectorVersionTo()));
+  protected readonly isCompatRangeReversed = computed(() =>
+    isVersionRangeReversed(this.connectorVersionFrom(), this.connectorVersionTo()));
 
   protected getMidpointVersionLabel(id: number | null): string {
     if (id === null) return '';
@@ -206,22 +215,18 @@ export class PublishFormImpl implements OnInit, OnChanges {
     return maxLabel ? `${minLabel} – ${maxLabel}` : `${minLabel}+`;
   });
 
-  protected readonly isGitCloneUrlInvalid = computed(() => {
-    const url = this.devGitCloneUrl();
-    return !!url && !url.trim().endsWith('.git');
-  });
-
-  protected readonly isClassNameInvalid = computed(() => {
-    const name = this.devClassName().trim();
-    if (!name) return false;
-    return name.includes('/') || name.includes('\\') || name.includes(' ') || !name.includes('.');
-  });
+  protected readonly isGitCloneUrlInvalid = computed(() => isGitUrlInvalid(this.devGitCloneUrl()));
+  protected readonly isClassNameInvalid = computed(() => isClassNameInvalid(this.devClassName()));
+  protected readonly isConnectorVersionInvalid = computed(() => isConnectorVersionInvalid(this.connectorVersion()));
+  protected readonly isProjectHomepageInvalid = computed(() => isHttpLinkInvalid(this.devProjectHomepage()));
+  protected readonly isSupportPortalInvalid = computed(() => isHttpLinkInvalid(this.devSupportPortal()));
 
   protected get isStep5Valid(): boolean {
     if (!this.connectorName().trim() || !this.connectorLicense().trim()) return false;
     if (this.isExistingConnector) return true;
     if (this.connectorCapabilities().length === 0) return false;
-    if (!this.connectorVersion().trim()) return false;
+    if (!this.connectorVersion().trim() || this.isConnectorVersionInvalid()) return false;
+    if (this.isProjectHomepageInvalid() || this.isSupportPortalInvalid()) return false;
     if (this.connectorType !== 'evolveum-hosted') {
       if (!this.devGitCloneUrl().trim() || !this.devCommitTag().trim()) return false;
       if (this.isGitCloneUrlInvalid()) return false;
@@ -397,7 +402,6 @@ export class PublishFormImpl implements OnInit, OnChanges {
         id: summary?.applicationId || null,
         displayName: summary?.applicationName || '',
         description: summary?.applicationDescription || '',
-        logo: null,
         origins: summary?.origins || [],
         tags: [
           ...(summary?.category ? [{ name: summary.category, tagType: 'CATEGORY' as const }] : []),
@@ -405,9 +409,7 @@ export class PublishFormImpl implements OnInit, OnChanges {
         ]
       },
       integrationMethod: {
-        id: null,
         displayName: summary?.methodName ?? '',
-        revision: summary?.methodVersion ?? '',
         description: summary?.methodDescription ?? '',
         limitations: summary?.methodLimitations ?? '',
         tutorial: summary?.methodTutorial ?? '',
@@ -426,22 +428,21 @@ export class PublishFormImpl implements OnInit, OnChanges {
             ? (this.selectedCatalogConnector?.bundleFramework ?? 'JAVA_BASED')
             : this.mapConnectorTypeToFramework(this.connectorType),
         license: this.connectorLicense() || null,
-        ticketingSystemLink: this.devSupportPortal() || null,
-        projectHomepage: this.devProjectHomepage() || null,
-        gitCloneUrl: this.devGitCloneUrl() || null,
+        ticketingSystemLink: this.devSupportPortal().trim() || null,
+        projectHomepage: this.devProjectHomepage().trim() || null,
+        gitCloneUrl: this.devGitCloneUrl().trim() || null,
         buildFramework: this.devBuildTool() ? this.devBuildTool().toUpperCase() : null,
         pathToProject: this.devProjectFolderPath() || null,
-        className: this.devClassName() || null,
-        version: versionOverride ?? this.connectorVersion() ?? null,
+        className: this.devClassName().trim() || null,
+        version: versionOverride ?? (this.connectorVersion().trim() || null),
         commitTag: this.devCommitTag() || null,
         bundleDisplayName: this.connectorBundleName() || null,
         // Picking a published connector links it as it is; every field above is disabled in that case,
         // so there is nothing to copy it for. Without this the backend would build a duplicate of it.
         existingConnectorId: this.isExistingConnector ? (this.selectedCatalogConnector?.connectorId ?? null) : null,
-        connectorMinVersion: this.connectorVersionFrom() || null,
-        connectorMaxVersion: this.connectorVersionTo() || null
+        connectorMinVersion: this.connectorVersionFrom().trim() || null,
+        connectorMaxVersion: this.connectorVersionTo().trim() || null
       },
-      files: [],
       integrationMethodCapabilities: summary?.imCapabilities ?? [],
       connectorCapabilities: this.connectorCapabilities()
     };

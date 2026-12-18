@@ -6,7 +6,7 @@
 
 package com.evolveum.midpoint.integration.catalog.service;
 
-import com.evolveum.midpoint.integration.catalog.dto.ApplicationTagDto;
+import com.evolveum.midpoint.integration.catalog.dto.ApplicationTagInputDto;
 import com.evolveum.midpoint.integration.catalog.object.*;
 import com.evolveum.midpoint.integration.catalog.repository.ApplicationApplicationTagRepository;
 import com.evolveum.midpoint.integration.catalog.repository.ApplicationTagRepository;
@@ -75,14 +75,14 @@ public class ApplicationTagService {
      * @param clearExisting if true, clears existing tags before adding new ones
      */
     @Transactional
-    public void processTags(Application application, List<ApplicationTagDto> tagDtos, boolean clearExisting) {
+    public void processTags(Application application, List<ApplicationTagInputDto> tagDtos, boolean clearExisting) {
         if (tagDtos == null || tagDtos.isEmpty()) {
             return;
         }
 
         initializeTagsSet(application, clearExisting);
 
-        for (ApplicationTagDto tagDto : tagDtos) {
+        for (ApplicationTagInputDto tagDto : tagDtos) {
             if (tagDto == null || tagDto.name() == null || tagDto.tagType() == null) {
                 continue;
             }

@@ -11,12 +11,13 @@ import com.evolveum.midpoint.integration.catalog.configuration.GithubProperties;
 import com.evolveum.midpoint.integration.catalog.configuration.JenkinsProperties;
 import com.evolveum.midpoint.integration.catalog.configuration.TraceHeaders;
 import com.evolveum.midpoint.integration.catalog.dto.AddConnectorDto;
-import com.evolveum.midpoint.integration.catalog.dto.ApplicationTagDto;
+import com.evolveum.midpoint.integration.catalog.dto.ApplicationTagInputDto;
 import com.evolveum.midpoint.integration.catalog.dto.EditConnectorDto;
 import com.evolveum.midpoint.integration.catalog.dto.EditIntegrationMethodDto;
 import com.evolveum.midpoint.integration.catalog.dto.IntegrationMethodCapabilityGroupDto;
 import com.evolveum.midpoint.integration.catalog.dto.IntegrationMethodObjectCapabilitiesDto;
-import com.evolveum.midpoint.integration.catalog.dto.MaintainerDto;
+import com.evolveum.midpoint.integration.catalog.dto.MaintainerInputDto;
+import com.evolveum.midpoint.integration.catalog.dto.PublishApplicationDto;
 import com.evolveum.midpoint.integration.catalog.dto.UploadConnectorDto;
 import com.evolveum.midpoint.integration.catalog.dto.UploadIntegrationDto;
 import com.evolveum.midpoint.integration.catalog.dto.UploadIntegrationMethodDto;
@@ -97,7 +98,7 @@ public class ConnectorUploadService {
             Application application,
             boolean isNew,
             List<String> originNames,
-            List<ApplicationTagDto> tagDtos) {
+            List<ApplicationTagInputDto> tagDtos) {
     }
 
     /**
@@ -118,7 +119,7 @@ public class ConnectorUploadService {
         ApplicationResolution appRes = resolveApplication(dto);
         UploadResolution uploadRes = resolveUpload(dto, appRes.application(), username);
 
-        MaintainerDto methodMaintainer = dto.integrationMethod().maintainer() != null
+        MaintainerInputDto methodMaintainer = dto.integrationMethod().maintainer() != null
                 ? dto.integrationMethod().maintainer()
                 : dto.connector().maintainer();
         ownershipService.stampNew(uploadRes.integrationMethod(), username, methodMaintainer);
@@ -170,28 +171,26 @@ public class ConnectorUploadService {
     }
 
     private ApplicationResolution resolveApplication(UploadIntegrationDto dto) {
-        Application application = dto.application();
-        boolean isNew = (application.getId() == null);
-        List<String> originNames = application.getOrigins();
-        List<ApplicationTagDto> tagDtos = application.getTags();
+        PublishApplicationDto requested = dto.application();
+        boolean isNew = (requested.id() == null);
 
-        if (application.getId() != null) {
-            application = applicationRepository.findById(application.getId())
+        Application application;
+        if (!isNew) {
+            application = applicationRepository.findById(requested.id())
                     .orElseThrow(() -> new RuntimeException("Application not found"));
         } else {
-            if (application.getName() == null || application.getName().isEmpty()) {
-                String generatedName = application.getDisplayName()
-                        .toLowerCase()
-                        .replaceAll("\\s+", "_")
-                        .replaceAll("[^a-z0-9_]", "")
-                        .replaceAll("_+", "_")
-                        .replaceAll("^_|_$", "");
-                application.setName(generatedName);
-            }
-
+            application = new Application();
+            application.setDisplayName(requested.displayName());
+            application.setDescription(requested.description());
+            application.setName(requested.displayName()
+                    .toLowerCase()
+                    .replaceAll("\\s+", "_")
+                    .replaceAll("[^a-z0-9_]", "")
+                    .replaceAll("_+", "_")
+                    .replaceAll("^_|_$", ""));
             application.setLifecycleState(Application.ApplicationLifecycleType.IN_REVIEW);
         }
-        return new ApplicationResolution(application, isNew, originNames, tagDtos);
+        return new ApplicationResolution(application, isNew, requested.origins(), requested.tags());
     }
 
     private UploadResolution resolveUpload(UploadIntegrationDto dto, Application application, String username) {
@@ -213,9 +212,8 @@ public class ConnectorUploadService {
         if (imDto.displayName() != null) {
             integrationMethod.setDisplayName(imDto.displayName());
         }
-        if (imDto.revision() != null) {
-            integrationMethod.setRevision(imDto.revision());
-        }
+        // A new method always starts at the first revision; the client does not choose it.
+        integrationMethod.setRevision(DEFAULT_REVISION);
         if (imDto.description() != null) {
             integrationMethod.setDescription(imDto.description());
         }

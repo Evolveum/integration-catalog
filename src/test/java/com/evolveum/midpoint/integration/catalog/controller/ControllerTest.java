@@ -18,6 +18,8 @@ import com.evolveum.midpoint.integration.catalog.configuration.TraceHeaders;
 import com.evolveum.midpoint.integration.catalog.security.SecurityConfig;
 import com.evolveum.midpoint.integration.catalog.service.ApplicationService;
 import com.evolveum.midpoint.integration.catalog.service.TutorialStorageService;
+import com.evolveum.midpoint.integration.catalog.validation.InvalidField;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidationException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Disabled;
 import org.mockito.ArgumentCaptor;
@@ -39,12 +41,16 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 import java.time.LocalDateTime;
 import java.util.*;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -72,6 +78,21 @@ class ControllerTest {
     private static final Authentication VOTER_AUTH =
             new UsernamePasswordAuthenticationToken("voter@example.com", "n/a");
 
+    /** A publish of a new application, method and connector that passes every check. */
+    private static final String VALID_UPLOAD = """
+            {
+              "application": {"displayName": "Acme HR", "origins": [], "tags": []},
+              "integrationMethod": {"displayName": "Acme HR via LDAP", "maintainer": {"category": "COMMUNITY"},
+                                    "typeIds": [1], "midpointMinVersion": 1},
+              "connector": {"displayName": "LDAP", "framework": "JAVA_BASED", "version": "1.0.0",
+                            "license": "APACHE_2", "buildFramework": "MAVEN", "maintainer": {"category": "COMMUNITY"},
+                            "gitCloneUrl": "https://github.com/example/ldap.git", "commitTag": "v1.0.0",
+                            "connectorMinVersion": "1.0.0"},
+              "integrationMethodCapabilities": [],
+              "connectorCapabilities": []
+            }
+            """;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -80,6 +101,10 @@ class ControllerTest {
 
     @MockitoBean
     private ApplicationService applicationService;
+
+    /** What request bodies are validated against (RequestValidationAdvice); every lookup misses unless stubbed. */
+    @MockitoBean
+    private com.evolveum.midpoint.integration.catalog.validation.ReferenceData referenceData;
 
     @MockitoBean
     private com.evolveum.midpoint.integration.catalog.mapper.ApplicationMapper applicationMapper;
@@ -246,6 +271,9 @@ class ControllerTest {
                         CapabilityType.READ,
                         CapabilityType.SEARCH
                 ));
+        continueForm.setIntegrationMethodRevision("1.0");
+        continueForm.setConnectorBundleVersionId("12");
+        continueForm.setConnectorBundleVersionRevision("1");
 
         doNothing().when(applicationService).successBuild(eq(testVersionId), any(ContinueForm.class));
 
@@ -263,6 +291,9 @@ class ControllerTest {
     void completeBuildWithFailureShouldReturnOkWhenSuccessful() throws Exception {
         FailForm failForm = new FailForm();
         failForm.setErrorMessage("Build failed due to compilation error");
+        failForm.setIntegrationMethodRevision("1.0");
+        failForm.setConnectorBundleVersionId("12");
+        failForm.setConnectorBundleVersionRevision("1");
 
         doNothing().when(applicationService).failBuild(eq(testVersionId), any(FailForm.class));
 
@@ -272,6 +303,22 @@ class ControllerTest {
                 .andExpect(status().isOk());
 
         verify(applicationService).failBuild(eq(testVersionId), any(FailForm.class));
+    }
+
+    /** The pipeline must say which build it reports on; nothing is stored otherwise. */
+    @Test
+    void completeBuildWithFailureShouldReturnBadRequestWithoutTheBuild() throws Exception {
+        FailForm failForm = new FailForm();
+        failForm.setErrorMessage("Build failed due to compilation error");
+        failForm.setIntegrationMethodRevision("1.0");
+
+        mockMvc.perform(post("/api/upload/continue/fail/{oid}", testVersionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(failForm)))
+                .andExpect(status().isBadRequest())
+                .andExpect(rejected("connectorBundleVersionId"));
+
+        verify(applicationService, never()).failBuild(any(), any());
     }
 
     // ===== POST /api/applications/search/{size}/{page} =====
@@ -295,6 +342,17 @@ class ControllerTest {
                 .andExpect(jsonPath("$.content[0].id").value(testAppId.toString()));
 
         verify(applicationService).searchApplication(any(SearchForm.class), eq(0), eq(10));
+    }
+
+    @Test
+    void searchApplicationShouldReturnBadRequestForAPageSizeOutOfRange() throws Exception {
+        mockMvc.perform(post("/api/applications/search/{size}/{page}", 0, -1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(rejected("size", "page"));
+
+        verify(applicationService, never()).searchApplication(any(), anyInt(), anyInt());
     }
 
     // ===== GET /api/requests/{id} =====
@@ -358,13 +416,14 @@ class ControllerTest {
                 "1.0",
                 "test@example.com",
                 false,
-                "Test User",
                 List.of(new IntegrationMethodObjectCapabilitiesDto("Account", List.of(
                         new IntegrationMethodCapabilityStateDto("READ", CapabilityState.YES),
                         new IntegrationMethodCapabilityStateDto("SEARCH", CapabilityState.YES),
                         new IntegrationMethodCapabilityStateDto("DELETE", CapabilityState.NO))))
         );
 
+        when(referenceData.integrationMethodTypeExists(1)).thenReturn(true);
+        when(referenceData.capabilityOfferedForMethod(anyString())).thenReturn(true);
         when(applicationService.createRequestFromForm(any(RequestFormDto.class), anyString()))
                 .thenReturn(testRequest);
 
@@ -389,14 +448,30 @@ class ControllerTest {
                 null,
                 null,
                 null,
-                null,
                 null
         );
 
         mockMvc.perform(post("/api/requests")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(rejected("integrationApplicationName", "description", "integrationNeed",
+                        "integrationMethodTypeId", "openToCollaborate"));
+
+        verify(applicationService, never()).createRequestFromForm(any(RequestFormDto.class), anyString());
+    }
+
+    /** A field the request type does not have, such as the removed requester, is refused, not ignored. */
+    @Test
+    void createRequestShouldReturnBadRequestForAnUnknownField() throws Exception {
+        mockMvc.perform(post("/api/requests")
+                        .principal(VOTER_AUTH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"integrationApplicationName\": \"Slack\", \"requester\": \"someone@example.com\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertThat(result.getResolvedException())
+                        .isInstanceOf(HttpMessageNotReadableException.class)
+                        .cause().isInstanceOf(UnrecognizedPropertyException.class));
 
         verify(applicationService, never()).createRequestFromForm(any(RequestFormDto.class), anyString());
     }
@@ -579,6 +654,9 @@ class ControllerTest {
         form.setClassName("com.evolveum.polygon.connector.test.TestFooConnector");
         form.setVersion("1.0.0");
         form.setBundleName("test-bundle");
+        form.setIntegrationMethodRevision("1.0");
+        form.setConnectorBundleVersionId("12");
+        form.setConnectorBundleVersionRevision("1");
         return form;
     }
 
@@ -638,10 +716,11 @@ class ControllerTest {
         when(applicationService.uploadIntegration(any(UploadIntegrationDto.class), anyString()))
                 .thenReturn("app-uuid|method-uuid");
 
+        acceptReferenceData();
         mockMvc.perform(post("/api/upload/integration")
                         .principal(VOTER_AUTH)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                        .content(VALID_UPLOAD))
                 .andExpect(status().isOk());
 
         verify(applicationService).uploadIntegration(any(UploadIntegrationDto.class), anyString());
@@ -652,10 +731,11 @@ class ControllerTest {
         when(applicationService.uploadIntegration(any(UploadIntegrationDto.class), anyString()))
                 .thenThrow(new IllegalArgumentException("Framework must be specified"));
 
+        acceptReferenceData();
         mockMvc.perform(post("/api/upload/integration")
                         .principal(VOTER_AUTH)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                        .content(VALID_UPLOAD))
                 .andExpect(status().isBadRequest());
 
         verify(applicationService).uploadIntegration(any(UploadIntegrationDto.class), anyString());
@@ -666,13 +746,41 @@ class ControllerTest {
         when(applicationService.uploadIntegration(any(UploadIntegrationDto.class), anyString()))
                 .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint"));
 
+        acceptReferenceData();
+        mockMvc.perform(post("/api/upload/integration")
+                        .principal(VOTER_AUTH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_UPLOAD))
+                .andExpect(status().isConflict());
+
+        verify(applicationService).uploadIntegration(any(UploadIntegrationDto.class), anyString());
+    }
+
+    @Test
+    void uploadConnectorShouldReturnBadRequestForAnEmptyPublish() throws Exception {
         mockMvc.perform(post("/api/upload/integration")
                         .principal(VOTER_AUTH)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isBadRequest())
+                .andExpect(rejected("application", "integrationMethod", "connector"));
 
-        verify(applicationService).uploadIntegration(any(UploadIntegrationDto.class), anyString());
+        verify(applicationService, never()).uploadIntegration(any(), anyString());
+    }
+
+    /** midPoint version, method type and capabilities exist; the rest of the lookups miss. */
+    private void acceptReferenceData() {
+        when(referenceData.midpointVersionOrder(anyInt())).thenReturn(java.util.OptionalInt.of(0));
+        when(referenceData.integrationMethodTypeExists(anyInt())).thenReturn(true);
+        when(referenceData.capabilityExists(anyString())).thenReturn(true);
+        when(referenceData.capabilityOfferedForMethod(anyString())).thenReturn(true);
+    }
+
+    /** A 400 whose rejected fields are exactly these, in order. */
+    private static ResultMatcher rejected(String... fields) {
+        return result -> assertThat(result.getResolvedException())
+                .isInstanceOfSatisfying(RequestValidationException.class, e -> assertThat(e.getErrors())
+                        .extracting(InvalidField::field).containsExactly(fields));
     }
 
     // ===== GET /api/connectors/active =====

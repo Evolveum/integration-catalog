@@ -90,9 +90,9 @@ class MaintainerAssignmentIntegrationTest extends AbstractCatalogIntegrationTest
         Integer midpointVersion = jdbc.queryForObject("select min(id) from midpoint_version", Integer.class);
         Integer methodType = jdbc.queryForObject("select min(id) from integration_method_type", Integer.class);
         String body = """
-                {"application": {"id": null, "displayName": "%s", "description": "IT", "logo": null,
+                {"application": {"id": null, "displayName": "%s", "description": "IT",
                                  "origins": [], "tags": []},
-                 "integrationMethod": {"id": null, "displayName": "IT method", "revision": "1.0",
+                 "integrationMethod": {"displayName": "IT method",
                                        "description": "IT", "limitations": "", "tutorial": "",
                                        "maintainer": %s, "typeIds": [%d],
                                        "midpointMinVersion": %d, "midpointMaxVersion": null,
@@ -104,7 +104,7 @@ class MaintainerAssignmentIntegrationTest extends AbstractCatalogIntegrationTest
                                "className": "com.example.it.Connector%s", "version": "1.0.0", "commitTag": "v1",
                                "bundleDisplayName": null, "existingConnectorId": null,
                                "connectorMinVersion": "1.0.0", "connectorMaxVersion": null},
-                 "files": [], "integrationMethodCapabilities": [], "connectorCapabilities": []}
+                 "integrationMethodCapabilities": [], "connectorCapabilities": []}
                 """.formatted(displayName, maintainerJson, methodType, midpointVersion, maintainerJson,
                 UUID.randomUUID().toString().replace("-", ""));
         mockMvc.perform(post("/api/upload/integration")

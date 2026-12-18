@@ -17,13 +17,13 @@ import com.evolveum.midpoint.integration.catalog.service.ApplicationService;
 import com.evolveum.midpoint.integration.catalog.service.LogoStorageService;
 import com.evolveum.midpoint.integration.catalog.service.TutorialStorageService;
 import com.evolveum.midpoint.integration.catalog.mapper.ApplicationMapper;
+import com.evolveum.midpoint.integration.catalog.validation.RequestParameters;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
-import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
@@ -148,6 +148,7 @@ public class Controller {
             @RequestParam(required = false) String className,
             @RequestParam String version,
             @RequestParam(required = false) Integer excludeConnectorId) {
+        RequestParameters.connectorVersionCheck(bundleName, className, version, excludeConnectorId);
         return ResponseEntity.ok(applicationService.checkConnectorVersionExists(
                 bundleName, className, version, excludeConnectorId));
     }
@@ -155,7 +156,7 @@ public class Controller {
     @Operation(summary = "Upload integration")
     @PostMapping("/upload/integration")
     public ResponseEntity<String> uploadConnector(
-            @Valid @RequestBody UploadIntegrationDto dto,
+            @RequestBody UploadIntegrationDto dto,
             Authentication authentication) {
         try {
             return ResponseEntity.status(HttpStatus.OK).body(applicationService.uploadIntegration(dto, authentication.getName()));
@@ -202,6 +203,7 @@ public class Controller {
             @RequestBody SearchForm searchForm,
             @PathVariable int size,
             @PathVariable int page) {
+        RequestParameters.searchPage(size, page);
         return ResponseEntity.ok(applicationService.searchApplication(searchForm, page, size));
     }
 
@@ -217,6 +219,7 @@ public class Controller {
             @PathVariable int size,
             @PathVariable int page,
             Authentication authentication) {
+        RequestParameters.searchPage(size, page);
         String viewer = authentication != null ? authentication.getName() : null;
         return ResponseEntity.ok(applicationService.searchIntegrationMethods(searchForm, page, size, viewer));
     }
@@ -252,7 +255,7 @@ public class Controller {
             @ApiResponse(responseCode = "400", description = "Invalid request data")
     })
     @PostMapping("/requests")
-    public ResponseEntity<Request> createRequest(@Valid @RequestBody RequestFormDto dto,
+    public ResponseEntity<Request> createRequest(@RequestBody RequestFormDto dto,
                                                  Authentication authentication) {
         try {
             Request created = applicationService.createRequestFromForm(dto, authentication.getName());
@@ -499,7 +502,7 @@ public class Controller {
             @ApiResponse(responseCode = "404", description = "Application not found")
     })
     @PutMapping("/applications/{appId}")
-    public ResponseEntity<Void> updateApplication(@PathVariable UUID appId, @Valid @RequestBody UpdateApplicationDto dto) {
+    public ResponseEntity<Void> updateApplication(@PathVariable UUID appId, @RequestBody UpdateApplicationDto dto) {
         try {
             applicationService.updateApplication(appId, dto);
             return ResponseEntity.ok().build();
@@ -568,6 +571,7 @@ public class Controller {
             @PathVariable UUID id,
             @RequestParam("file") MultipartFile file,
             Authentication authentication) {
+        RequestParameters.uploadedFile(file);
         try {
             tutorialStorageService.saveTutorial(id, file, authentication);
             return ResponseEntity.ok().build();

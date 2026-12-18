@@ -93,6 +93,9 @@ public class IntegrationMethod implements SetOwnership, GetOwnershipOneMaintaine
      */
     public static final int LIMITATIONS_MAX = 500;
 
+    /** The length of the description column. */
+    public static final int DESCRIPTION_MAX = 350;
+
     /** Longest application version text, the length of the app_minversion / app_maxversion columns. */
     public static final int APP_VERSION_MAX = 64;
 

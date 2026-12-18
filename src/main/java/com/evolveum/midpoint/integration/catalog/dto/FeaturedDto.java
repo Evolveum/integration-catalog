@@ -6,7 +6,16 @@
 
 package com.evolveum.midpoint.integration.catalog.dto;
 
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedRequest;
+
 /** Body of {@code PUT /api/applications/{id}/featured}. */
 public record FeaturedDto(
-        boolean featured
-) {}
+        Boolean featured
+) implements ValidatedRequest {
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.required("featured", featured);
+    }
+}

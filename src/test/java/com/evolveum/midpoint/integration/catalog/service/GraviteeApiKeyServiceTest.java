@@ -175,31 +175,6 @@ class GraviteeApiKeyServiceTest {
         verify(applicationRepository, never()).save(any());
     }
 
-    @Test
-    void blankNameIsRejected() {
-        ResponseStatusException failure = assertThrows(ResponseStatusException.class,
-                () -> service().create(user(), new CreateApiKeyRequestDto("  ", null)));
-
-        assertEquals(HttpStatus.BAD_REQUEST, failure.getStatusCode());
-        verifyNoInteractions(gravitee);
-    }
-
-    @Test
-    void expirationInThePastIsRejected() {
-        ResponseStatusException failure = assertThrows(ResponseStatusException.class,
-                () -> service().create(user(), new CreateApiKeyRequestDto("My key", Instant.now().minusSeconds(60))));
-
-        assertEquals(HttpStatus.BAD_REQUEST, failure.getStatusCode());
-    }
-
-    @Test
-    void expirationBeyondTheCapIsRejected() {
-        ResponseStatusException failure = assertThrows(ResponseStatusException.class,
-                () -> service().create(user(), new CreateApiKeyRequestDto("My key", Instant.now().plus(400, ChronoUnit.DAYS))));
-
-        assertEquals(HttpStatus.BAD_REQUEST, failure.getStatusCode());
-    }
-
     // ---- create: owner metadata ----
 
     @Test

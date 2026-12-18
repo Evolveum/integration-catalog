@@ -37,8 +37,6 @@ import java.util.*;
 @Service
 public class ApiKeyService {
 
-    private static final int MAX_EXPIRATION_DAYS = 180;
-
     /** Gravitee's fixed renewal grace period; only assumed when its own answer cannot be read. */
     private static final Duration RENEWAL_GRACE = Duration.ofHours(2);
 
@@ -147,11 +145,9 @@ public class ApiKeyService {
     public CreatedApiKeyDto create(OidcUser user, CreateApiKeyRequestDto request) {
         LOGGER.info("createApiKey");
         checkRequiredConfiguration();
-        String name = request.name() == null ? "" : request.name().trim();
-        if (name.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The key needs a name.");
-        }
-        Instant expiresAt = validExpiration(request.expiresAt());
+        // Name and expiration were checked on receipt (CreateApiKeyRequestDto.validate).
+        String name = request.name().trim();
+        Instant expiresAt = request.expiresAt();
 
         String username = user.getName();
 
@@ -367,22 +363,6 @@ public class ApiKeyService {
         return graviteeApiKeyRepository.findByIdForUpdate(keyId)
                 .filter(key -> username.equals(key.getApplication().getOwnerUsername()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such API key."));
-    }
-
-    /** The expiration the caller asked for, refused when past or beyond the cap. */
-    private Instant validExpiration(Instant expiresAt) {
-        if (expiresAt == null) {
-            return null;
-        }
-        Instant now = Instant.now();
-        if (!expiresAt.isAfter(now)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The expiration must be in the future.");
-        }
-        if (expiresAt.isAfter(now.plusSeconds(MAX_EXPIRATION_DAYS * 24L * 3600L))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "A key may live at most " + MAX_EXPIRATION_DAYS + " days.");
-        }
-        return expiresAt;
     }
 
     private static boolean isActive(GraviteeApiKey key, Instant now) {
