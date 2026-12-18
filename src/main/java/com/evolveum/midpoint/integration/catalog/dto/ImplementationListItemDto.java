@@ -8,6 +8,9 @@ package com.evolveum.midpoint.integration.catalog.dto;
 
 import java.util.List;
 import java.util.UUID;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
 
 /**
  * DTO for listing integration methods in the upload form.
@@ -45,4 +48,17 @@ public record ImplementationListItemDto(
         boolean initialVersion,
         List<ConnectorTagDto> connectorTags, // connector_connector_tag + connector_tag
         String artifactUrl                   // connector_bundle_version.artifact_url
-) {}
+) implements ValidatedResponse {
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.required("id", id);
+        CatalogRules.connectorVersion(v, "version", version);
+        v.nested("maintainer", maintainer);
+        v.matches("className", className, CatalogRules.CLASS_NAME, "a fully qualified class name");
+        v.each("objectClassCapabilities", objectClassCapabilities);
+        CatalogRules.connectorVersion(v, "connectorMinVersion", connectorMinVersion);
+        CatalogRules.connectorVersion(v, "connectorMaxVersion", connectorMaxVersion);
+        v.each("connectorTags", connectorTags);
+    }
+}

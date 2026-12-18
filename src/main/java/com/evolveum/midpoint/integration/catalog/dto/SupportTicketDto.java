@@ -6,6 +6,9 @@
 
 package com.evolveum.midpoint.integration.catalog.dto;
 
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
+
 /**
  * State of the support-portal work package backing a revision's review, as the approval dialog needs it.
  */
@@ -17,5 +20,10 @@ public record SupportTicketDto(
         boolean approvalReady,
         boolean rejectionReady,
         String error
-) {
+) implements ValidatedResponse {
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.notNegative("ticketId", ticketId);
+    }
 }

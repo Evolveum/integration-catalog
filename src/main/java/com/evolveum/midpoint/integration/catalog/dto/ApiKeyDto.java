@@ -9,6 +9,8 @@ package com.evolveum.midpoint.integration.catalog.dto;
 import com.evolveum.midpoint.integration.catalog.object.GraviteeApiKey;
 
 import java.time.Instant;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
 
 /**
  * One API key as the settings page lists it; carries no key material.
@@ -22,7 +24,7 @@ public record ApiKeyDto(
         Instant revokedAt,
         String keyHint,
         Instant replacedAt
-) {
+) implements ValidatedResponse {
 
     public static ApiKeyDto of(GraviteeApiKey key) {
         return new ApiKeyDto(
@@ -34,5 +36,12 @@ public record ApiKeyDto(
                 key.getRevokedAt(),
                 key.getKeyHint(),
                 key.getReplacedAt());
+    }
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.required("id", id);
+        v.required("name", name);
+        v.required("createdAt", createdAt);
     }
 }

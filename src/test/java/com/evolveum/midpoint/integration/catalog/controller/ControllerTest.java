@@ -20,6 +20,7 @@ import com.evolveum.midpoint.integration.catalog.service.ApplicationService;
 import com.evolveum.midpoint.integration.catalog.service.TutorialStorageService;
 import com.evolveum.midpoint.integration.catalog.validation.InvalidField;
 import com.evolveum.midpoint.integration.catalog.validation.RequestValidationException;
+import com.evolveum.midpoint.integration.catalog.validation.ResponseValidationException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Disabled;
 import org.mockito.ArgumentCaptor;
@@ -43,6 +44,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
@@ -364,9 +366,30 @@ class ControllerTest {
         mockMvc.perform(get("/api/requests/{id}", 1L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.requester").value("test@example.com"));
+                .andExpect(jsonPath("$.requester").value("test@example.com"))
+                .andExpect(jsonPath("$.applicationId").value(testAppId.toString()))
+                .andExpect(jsonPath("$.application").doesNotExist())
+                .andExpect(jsonPath("$.votes").isArray());
 
         verify(applicationService).getRequest(1L);
+    }
+
+    // ===== response validation =====
+
+    /** The catalog's own data breaking a rule is a server fault: a 500, and the body is not sent. */
+    @Test
+    void invalidResponseIsNotSent() throws Exception {
+        when(applicationService.getMidpointVersions())
+                .thenReturn(List.of(new MidpointVersionDto(1, "4.8", null, true),
+                        new MidpointVersionDto(null, null, null, false)));
+
+        MvcResult result = mockMvc.perform(get("/api/midpoint-versions"))
+                .andExpect(status().isInternalServerError())
+                .andReturn();
+
+        assertThat(result.getResolvedException()).isInstanceOfSatisfying(ResponseValidationException.class,
+                e -> assertThat(e.getErrors()).extracting(InvalidField::field).containsExactly("[1].id", "[1].version"));
+        assertThat(result.getResponse().getContentAsString()).doesNotContain("4.8");
     }
 
     @Test

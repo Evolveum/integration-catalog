@@ -11,6 +11,11 @@ import com.evolveum.midpoint.integration.catalog.object.SupportTier;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.object.ConnectorBundle;
+import com.evolveum.midpoint.integration.catalog.object.LifecycleType;
 
 public record IntegrationMethodDto(
         UUID id,                                                    // integration_method.id
@@ -48,4 +53,53 @@ public record IntegrationMethodDto(
         String supportTicketUrl,                                    // generated from supportTicketId
         SupportTier supportTier,                                    // supp_tier_* connector tag of the latest tiered connector, null = not tiered
         boolean hasConnectorBundle                                  // false = no connector to hold a tier, so it cannot be set
-) {}
+) implements ValidatedResponse {
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.required("id", id);
+        CatalogRules.revision(v, "revision", revision);
+        v.required("displayName", displayName);
+        v.noNullElements("implementationTags", implementationTags);
+        v.noNullElements("capabilities", capabilities);
+        checkObjectClassCapabilities(v);
+        CatalogRules.connectorVersion(v, "connectorVersion", connectorVersion);
+        v.oneOf("lifecycleState", lifecycleState, LifecycleType.class);
+        v.oneOf("framework", framework, ConnectorBundle.FrameworkType.class);
+        v.notNegative("downloadCount", downloadCount);
+        v.noNullElements("integMethodTypes", integMethodTypes);
+        v.nested("maintainer", maintainer);
+        v.each("connectors", connectors);
+        v.notNegative("supportTicketId", supportTicketId);
+    }
+
+    /**
+     * Checked here, not through the element's own validate(): that one is the request rule, which
+     * needs lookups and wants a YES in every object.
+     */
+    private void checkObjectClassCapabilities(RequestValidation v) {
+        if (objectClassCapabilities == null) {
+            return;
+        }
+        for (int i = 0; i < objectClassCapabilities.size(); i++) {
+            String field = "objectClassCapabilities[" + i + "]";
+            IntegrationMethodObjectCapabilitiesDto object = objectClassCapabilities.get(i);
+            if (object == null) {
+                v.reject(field, "Must not be null.");
+                continue;
+            }
+            v.required(field + ".objectClass", object.objectClass());
+            List<IntegrationMethodCapabilityStateDto> states = object.capabilities();
+            for (int j = 0; states != null && j < states.size(); j++) {
+                String stateField = field + ".capabilities[" + j + "]";
+                IntegrationMethodCapabilityStateDto state = states.get(j);
+                if (state == null) {
+                    v.reject(stateField, "Must not be null.");
+                } else {
+                    v.required(stateField + ".name", state.name());
+                    v.required(stateField + ".state", state.state());
+                }
+            }
+        }
+    }
+}

@@ -127,7 +127,7 @@ public abstract class AbstractCatalogIntegrationTest {
     }
 
     protected static UUID applicationId(String requestJson) {
-        return UUID.fromString(JsonPath.read(requestJson, "$.application.id"));
+        return UUID.fromString(JsonPath.read(requestJson, "$.applicationId"));
     }
 
     /** A display name no earlier run can have left behind. */

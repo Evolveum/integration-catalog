@@ -13,10 +13,8 @@ import java.util.regex.Pattern;
 
 /**
  * Collects the invalid values of one request, so the client gets all of them in one 400 instead
- * of one per attempt. A view made by {@link #at} shares the list and prefixes field names, which
+ * of one per attempt; {@link ResponseValidationAdvice} uses it for responses too. A view made by {@link #at} shares the list and prefixes field names, which
  * lets a nested type report its fields without knowing where it sits in the request.
- * <p>
- * Each check returns whether the value passed, so a dependent check can be skipped.
  */
 public final class RequestValidation {
 
@@ -93,20 +91,43 @@ public final class RequestValidation {
         return true;
     }
 
-    /** Checks a nested request type under {@code field}; null is a separate check. */
-    public void nested(String field, ValidatedRequest value) {
+    /** Passes for null; for text that carries the name of one of {@code type}'s constants. */
+    public boolean oneOf(String field, String value, Class<? extends Enum<?>> type) {
+        if (value == null) {
+            return true;
+        }
+        for (Enum<?> constant : type.getEnumConstants()) {
+            if (constant.name().equals(value)) {
+                return true;
+            }
+        }
+        reject(field, "Unknown value.");
+        return false;
+    }
+
+    /** Passes for null; presence is a separate check. */
+    public boolean notNegative(String field, Number value) {
+        if (value != null && value.longValue() < 0) {
+            reject(field, "Must not be negative.");
+            return false;
+        }
+        return true;
+    }
+
+    /** Checks a nested type under {@code field}; null is a separate check. */
+    public void nested(String field, SelfValidating value) {
         if (value != null) {
             value.validate(at(field));
         }
     }
 
     /** Checks every element as {@code field[i]}; null elements are rejected. */
-    public void each(String field, List<? extends ValidatedRequest> values) {
+    public void each(String field, List<? extends SelfValidating> values) {
         if (values == null) {
             return;
         }
         for (int i = 0; i < values.size(); i++) {
-            ValidatedRequest value = values.get(i);
+            SelfValidating value = values.get(i);
             if (value == null) {
                 reject(field + "[" + i + "]", "Must not be null.");
             } else {
