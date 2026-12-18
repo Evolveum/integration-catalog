@@ -6,7 +6,7 @@
 
 import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
 import { PageTitleService } from '../../services/page-title.service';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { concat, forkJoin, of, Observable } from 'rxjs';
@@ -31,14 +31,13 @@ import { showErrorPage } from '../../core/error-page';
 import { LIMITATIONS_MAX } from '../../core/integration-method-limits';
 import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownPipe } from '../../core/markdown.pipe';
-import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
 import { isConnectorVersionInvalid } from '../../core/connector-field-rules';
 
 @Component({
   selector: 'app-edit-upgrade-form',
   standalone: true,
   imports: [CommonModule, FormsModule, PageHeader, ImCapabilityPicker, AddConnectorForm, EditConnectorModal, MarkdownPipe,
-    SubmissionSuccessModal, MethodTypeModal, NewTabRouteDirective],
+    SubmissionSuccessModal, MethodTypeModal, RouterLink],
   templateUrl: './edit-upgrade-form.html',
   styleUrls: ['./edit-upgrade-form.scss']
 })
@@ -517,10 +516,6 @@ export class EditUpgradeForm implements OnInit, OnDestroy {
     return this.appHasLogo() && !this.logoLoadError();
   }
 
-  protected goToCatalog(): void {
-    this.router.navigate(['/applications']);
-  }
-
   protected cancel(): void {
     this.router.navigate(['/applications', this.appId()]);
   }
@@ -720,7 +715,7 @@ export class EditUpgradeForm implements OnInit, OnDestroy {
   }
 
   // Modal action: return to the application-detail of the app this IM belongs to
-  // (distinct from the breadcrumb's goToCatalog(), which opens the applications list).
+  // (distinct from the breadcrumb, which opens the applications list).
   protected savedGoToCatalog(): void {
     this.showSavedModal.set(false);
     this.showNewVersionModal.set(false);

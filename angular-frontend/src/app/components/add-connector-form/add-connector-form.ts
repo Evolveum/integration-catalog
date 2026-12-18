@@ -9,7 +9,7 @@ import {
   signal, computed, input, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { ApplicationService } from '../../services/application.service';
 import { AuthService, UserRole } from '../../services/auth.service';
 import { LicenseTypeService } from '../../services/license-type.service';
@@ -23,7 +23,6 @@ import { Maintainer, maintainerLabel } from '../../models/maintainer.model';
 import { MarkdownEditor } from '../markdown-editor/markdown-editor';
 import { MarkdownPipe } from '../../core/markdown.pipe';
 import { BackdropCloseDirective } from '../../directives/backdrop-close.directive';
-import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
 import {
   isClassNameInvalid, isConnectorVersionInvalid, isGitUrlInvalid, isHttpLinkInvalid
 } from '../../core/connector-field-rules';
@@ -68,7 +67,7 @@ export interface StagedConnector {
   selector: 'app-add-connector-form',
   standalone: true,
   imports: [CommonModule, FormsModule, CapabilityPicker, PageHeader, DownloadInfoModal, MarkdownEditor, MarkdownPipe, BackdropCloseDirective,
-    NewTabRouteDirective],
+    RouterLink],
   templateUrl: './add-connector-form.html',
   styleUrls: ['./add-connector-form.scss']
 })
@@ -200,8 +199,7 @@ export class AddConnectorForm implements OnInit {
 
   constructor(
     private appService: ApplicationService,
-    private authService: AuthService,
-    private router: Router
+    private authService: AuthService
   ) {}
 
   ngOnInit(): void {
@@ -361,14 +359,6 @@ export class AddConnectorForm implements OnInit {
   }
 
   // ── Navigation ────────────────────────────────────────────
-  protected goToCatalog(): void {
-    this.router.navigate(['/applications']);
-  }
-
-  protected goToApp(): void {
-    this.router.navigate(['/applications', this.appId]);
-  }
-
   protected back(): void {
     const s = this.step();
     if (s > 1) this.step.set((s - 1) as Step);

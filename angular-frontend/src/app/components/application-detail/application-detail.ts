@@ -6,7 +6,7 @@
 
 import { Component, OnInit, OnDestroy, signal, computed, inject, ViewChild } from '@angular/core';
 import { PageTitleService } from '../../services/page-title.service';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule, DatePipe } from '@angular/common';
 import { ApplicationService } from '../../services/application.service';
 import { ApplicationDetail as ApplicationDetailModel, hasLogoDetail, IncludedConnector, IntegrationMethod, MidpointVersion, ObjectClassCapability } from '../../models/application-detail.model';
@@ -44,7 +44,7 @@ interface MethodGroup {
 @Component({
   selector: 'app-application-detail',
   imports: [CommonModule, PageHeader, ApprovalConfirmModal, StartReviewModal, DownloadInfoModal, EditApplicationModal, ManualFillModal, MarkdownPipe, BackdropCloseDirective,
-    NewTabRouteDirective],
+    NewTabRouteDirective, RouterLink],
   standalone: true,
   templateUrl: './application-detail.html',
   styleUrls: ['./application-detail.scss']

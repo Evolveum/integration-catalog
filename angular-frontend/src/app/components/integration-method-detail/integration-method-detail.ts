@@ -6,7 +6,7 @@
 
 import { Component, OnInit, signal, computed, inject, ViewChild } from '@angular/core';
 import { PageTitleService } from '../../services/page-title.service';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule, DatePipe } from '@angular/common';
 import { ApplicationService, ConnectorWithoutDownload, SupportTicket } from '../../services/application.service';
 import { AuthService, UserRole } from '../../services/auth.service';
@@ -31,7 +31,7 @@ import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
   selector: 'app-integration-method-detail',
   standalone: true,
   imports: [CommonModule, PageHeader, ApprovalConfirmModal, StartReviewModal, DownloadInfoModal, ManualFillModal,
-    MarkdownPipe, NewTabRouteDirective],
+    MarkdownPipe, NewTabRouteDirective, RouterLink],
   templateUrl: './integration-method-detail.html',
   styleUrls: ['./integration-method-detail.scss']
 })
@@ -342,10 +342,6 @@ export class IntegrationMethodDetail implements OnInit {
 
   protected showLogo(): boolean {
     return this.appHasLogo() && !this.logoLoadError();
-  }
-
-  protected goToCatalog(): void {
-    this.router.navigate(['/applications']);
   }
 
   protected applicationRoute(): string[] {

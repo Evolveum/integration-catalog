@@ -7,7 +7,7 @@
 import { Component, OnInit, OnDestroy, signal, computed, ViewChild, ViewChildren, ElementRef, AfterViewInit, QueryList } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApplicationService } from '../../services/application.service';
 import { ApplicationsListStateService } from '../../services/applications-list-state.service';
 import { Application, ApplicationTag, hasLogo } from '../../models/application.model';
@@ -21,12 +21,11 @@ import { DownloadInfoModal, DownloadInfoStep } from '../download-info-modal/down
 import { ToastService } from '../../services/toast.service';
 import { EnvironmentService } from '../../services/environment.service';
 import { formatCapabilityLabel } from '../../core/capability-label';
-import { NewTabRouteDirective } from '../../directives/new-tab-route.directive';
 
 @Component({
   selector: 'app-applications-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RequestForm, FilterModal, PageHeader, DownloadInfoModal, NewTabRouteDirective],
+  imports: [CommonModule, FormsModule, RequestForm, FilterModal, PageHeader, DownloadInfoModal, RouterLink],
   templateUrl: './applications-list.html',
   styleUrls: ['./applications-list.scss']
 })
@@ -884,10 +883,6 @@ export class ApplicationsList implements OnInit, AfterViewInit, OnDestroy {
         card.style.opacity = '0.5';
       }
     });
-  }
-
-  protected navigateToDetail(id: string): void {
-    this.router.navigate(['/applications', id]);
   }
 
   protected openRequestModal(): void {

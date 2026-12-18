@@ -286,7 +286,7 @@
         <div class="scroll-container overflow-x-auto overflow-y-hidden" #scrollContainer (scroll)="onScroll()">
           <div class="d-flex gap-4">
             @for (app of featuredApplications(); track app.id) {
-              <div data-testid="applications-card" #featuredCard class="card position-relative app-card" role="button" tabindex="0" [appNewTabRoute]="['/applications', app.id]" (click)="navigateToDetail(app.id)" (keydown.enter)="navigateToDetail(app.id)">
+              <div data-testid="applications-card" #featuredCard class="card position-relative app-card">
                 <!-- Status indicators at top right -->
                 <div class="position-absolute top-0 end-0 m-2 d-flex gap-1">
                   @if (isPopular(app)) {
@@ -327,7 +327,7 @@
                   }
                 </div>
                 <div class="card-body d-flex flex-column">
-                  <h5 class="card-title card-title-truncate">{{ app.displayName }}</h5>
+                  <h5 class="card-title card-title-truncate"><a data-testid="applications-card-link" class="app-card-link" [routerLink]="['/applications', app.id]">{{ app.displayName }}</a></h5>
                   <p class="card-text text-muted small card-description">{{ app.description }}</p>
                   <!-- Bottom section based on lifecycle state -->
                   @if (app.lifecycleState === 'REQUESTED') {
@@ -397,7 +397,7 @@
       <div class="apps-grid mb-4 mx-auto content-width">
         @for (app of moreApplications(); track app.id) {
           <div>
-            <div data-testid="applications-card" class="card shadow-sm position-relative app-card" role="button" tabindex="0" [appNewTabRoute]="['/applications', app.id]" (click)="navigateToDetail(app.id)" (keydown.enter)="navigateToDetail(app.id)">
+            <div data-testid="applications-card" class="card shadow-sm position-relative app-card">
               <!-- Status indicators at top right -->
               <div class="position-absolute top-0 end-0 m-2 d-flex gap-1">
                 @if (isPopular(app)) {
@@ -438,7 +438,7 @@
                 }
               </div>
               <div class="card-body d-flex flex-column">
-                <h5 class="card-title card-title-truncate">{{ app.displayName }}</h5>
+                <h5 class="card-title card-title-truncate"><a data-testid="applications-card-link" class="app-card-link" [routerLink]="['/applications', app.id]">{{ app.displayName }}</a></h5>
                 <p class="card-text text-muted small card-description">{{ app.description }}</p>
                 <!-- Bottom section based on lifecycle state -->
                 @if (app.lifecycleState === 'REQUESTED') {

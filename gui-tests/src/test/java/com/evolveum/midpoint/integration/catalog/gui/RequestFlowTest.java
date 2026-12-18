@@ -6,6 +6,8 @@
 
 package com.evolveum.midpoint.integration.catalog.gui;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import com.evolveum.midpoint.integration.catalog.gui.framework.AbstractGuiTest;
 import com.evolveum.midpoint.integration.catalog.gui.pages.ApplicationDetail;
 import com.evolveum.midpoint.integration.catalog.gui.pages.ApplicationsList;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Section 2 of both base flow guides: a contributor requests an application, a read-only user may
  * vote for it but not request one, and the requester cancels it, which also removes the test data.
+ * On the way, the application's card is opened in a new tab first (task: open apps in a new tab).
  */
 class RequestFlowTest extends AbstractGuiTest {
 
@@ -34,7 +37,8 @@ class RequestFlowTest extends AbstractGuiTest {
                 "Provisioning of accounts, to check the request flow.");
         Locator card = applications.findRequestedApplication(applicationName);
         int votes = applications.voteCount(card);
-        String applicationUrl = applications.open(card);
+        String applicationUrl = applications.openInNewTab(card);
+        assertEquals(applicationUrl, applications.open(card));
 
         readOnlyUserVotesButCannotRequest();
 

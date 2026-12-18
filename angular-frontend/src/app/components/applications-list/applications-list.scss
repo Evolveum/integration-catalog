@@ -378,6 +378,30 @@
   text-overflow: ellipsis;
 }
 
+/* The title is the card's real link: its ::after stretches over the whole card (whose position is
+   relative), so the browser's own new-tab gestures and link context menu work on the entire card.
+   The Vote button stays clickable above it (z-index 1, later in the DOM). */
+.app-card-link {
+  color: inherit;
+  text-decoration: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.app-card:has(.app-card-link:focus-visible) {
+  outline: 2px solid $color-brand-steel;
+  outline-offset: -2px;
+}
+
 .card-description {
   display: -webkit-box;
   -webkit-line-clamp: 3;
