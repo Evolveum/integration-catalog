@@ -7,6 +7,9 @@
 package com.evolveum.midpoint.integration.catalog.dto;
 
 import java.util.UUID;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
 
 /**
  * DTO representing a connector linked to an integration method that lacks download info
@@ -23,4 +26,14 @@ public record ConnectorWithoutDownloadDto(
         UUID integrationMethodId,
         String integrationMethodRevision,
         boolean newConnector  // never published: only such a connector may be marked as without an artifact URL
-) {}
+) implements ValidatedResponse {
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.required("connectorId", connectorId);
+        v.matches("className", className, CatalogRules.CLASS_NAME, "a fully qualified class name");
+        CatalogRules.connectorVersion(v, "version", version);
+        v.required("integrationMethodId", integrationMethodId);
+        CatalogRules.revision(v, "integrationMethodRevision", integrationMethodRevision);
+    }
+}

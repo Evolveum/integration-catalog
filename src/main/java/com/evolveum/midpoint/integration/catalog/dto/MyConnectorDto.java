@@ -10,6 +10,11 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import com.evolveum.midpoint.integration.catalog.object.LifecycleType;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
+
 /**
  * A connector the caller maintains, with its versions, as the My connectors page lists it.
  *
@@ -21,7 +26,15 @@ public record MyConnectorDto(
         MaintainerDto maintainer,
         List<ConnectorTagDto> tags, // sorted by display name; supp_tier_* ones hold the support tier
         List<Version> versions
-) {
+) implements ValidatedResponse {
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.required("id", id);
+        v.nested("maintainer", maintainer);
+        v.each("tags", tags);
+        v.each("versions", versions);
+    }
 
     /**
      * @param version the "Connector version" given when the connector was added (bundle version)
@@ -33,7 +46,15 @@ public record MyConnectorDto(
             LocalDate uploaded,
             String lifecycleState,
             List<Usage> usedBy
-    ) {}
+    ) implements ValidatedResponse {
+
+        @Override
+        public void validate(RequestValidation v) {
+            CatalogRules.connectorVersion(v, "version", version);
+            v.oneOf("lifecycleState", lifecycleState, LifecycleType.class);
+            v.each("usedBy", usedBy);
+        }
+    }
 
     public record Usage(
             UUID applicationId,
@@ -41,5 +62,13 @@ public record MyConnectorDto(
             UUID integrationMethodId,
             String revision,
             String displayName
-    ) {}
+    ) implements ValidatedResponse {
+
+        @Override
+        public void validate(RequestValidation v) {
+            v.required("applicationId", applicationId);
+            v.required("integrationMethodId", integrationMethodId);
+            CatalogRules.revision(v, "revision", revision);
+        }
+    }
 }

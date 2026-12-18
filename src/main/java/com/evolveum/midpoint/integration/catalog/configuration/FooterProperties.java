@@ -6,6 +6,9 @@
 
 package com.evolveum.midpoint.integration.catalog.configuration;
 
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -22,7 +25,7 @@ public record FooterProperties(
         List<Column> columns,
         Social social,
         List<Link> bottomLinks
-) {
+) implements ValidatedResponse {
 
     public static final int MAX_COLUMNS = 4;
     public static final int MAX_ITEMS = 4;
@@ -38,7 +41,21 @@ public record FooterProperties(
         bottomLinks = bottomLinks == null ? List.of() : List.copyOf(bottomLinks);
     }
 
-    public record Column(String label, List<Link> items) {
+    @Override
+    public void validate(RequestValidation v) {
+        v.each("columns", columns);
+        v.required("social", social);
+        v.nested("social", social);
+        v.each("bottomLinks", bottomLinks);
+    }
+
+    public record Column(String label, List<Link> items) implements ValidatedResponse {
+
+        @Override
+        public void validate(RequestValidation v) {
+            v.required("label", label);
+            v.each("items", items);
+        }
 
         private Column limited() {
             List<Link> all = items == null ? List.of() : items;
@@ -53,10 +70,26 @@ public record FooterProperties(
     /**
      * @param link absolute URL (opens in a new tab) or an in-app path such as {@code ./support-tiers}
      */
-    public record Link(String label, String link) {
+    public record Link(String label, String link) implements ValidatedResponse {
+
+        @Override
+        public void validate(RequestValidation v) {
+            v.required("label", label);
+            v.required("link", link);
+        }
     }
 
     /** Profile URLs; the frontend shows them in a fixed order and hides the empty ones. */
-    public record Social(String linkedin, String youtube, String bluesky, String mastodon, String github) {
+    public record Social(String linkedin, String youtube, String bluesky, String mastodon, String github)
+            implements ValidatedResponse {
+
+        @Override
+        public void validate(RequestValidation v) {
+            CatalogRules.link(v, "linkedin", linkedin);
+            CatalogRules.link(v, "youtube", youtube);
+            CatalogRules.link(v, "bluesky", bluesky);
+            CatalogRules.link(v, "mastodon", mastodon);
+            CatalogRules.link(v, "github", github);
+        }
     }
 }

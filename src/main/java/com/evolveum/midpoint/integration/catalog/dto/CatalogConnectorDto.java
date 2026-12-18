@@ -7,6 +7,11 @@
 package com.evolveum.midpoint.integration.catalog.dto;
 
 import java.util.List;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.object.BuildFrameworkType;
+import com.evolveum.midpoint.integration.catalog.object.ConnectorBundle;
 
 public record CatalogConnectorDto(
         Integer id,               // connector_bundle.id  (identifies the bundle in the catalog list only)
@@ -29,5 +34,19 @@ public record CatalogConnectorDto(
         String className,         // connector.fully_qualified_class_name
         List<ObjectClassCapabilityDto> objectClassCapabilities, // conn_version_capability + items
         List<ConnectorTagDto> tags // connector_connector_tag + connector_tag
-) {
+) implements ValidatedResponse {
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.required("id", id);
+        v.required("connectorId", connectorId);
+        CatalogRules.connectorVersion(v, "version", version);
+        v.nested("maintainer", maintainer);
+        v.oneOf("licenseType", licenseType, ConnectorBundle.LicenseType.class);
+        v.oneOf("buildFramework", buildFramework, BuildFrameworkType.class);
+        v.oneOf("bundleFramework", bundleFramework, ConnectorBundle.FrameworkType.class);
+        v.matches("className", className, CatalogRules.CLASS_NAME, "a fully qualified class name");
+        v.each("objectClassCapabilities", objectClassCapabilities);
+        v.each("tags", tags);
+    }
 }

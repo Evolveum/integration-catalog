@@ -6,6 +6,9 @@
 
 package com.evolveum.midpoint.integration.catalog.dto;
 
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
+
 /**
  * Deployment environment info served to the frontend. {@code environment} is the
  * value of the {@code catalog.environment} property ({@code inStaging} or
@@ -13,5 +16,10 @@ package com.evolveum.midpoint.integration.catalog.dto;
  */
 public record EnvironmentDto(
         String environment
-) {
+) implements ValidatedResponse {
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.required("environment", environment);
+    }
 }

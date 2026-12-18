@@ -6,6 +6,9 @@
 
 package com.evolveum.midpoint.integration.catalog.configuration;
 
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -20,5 +23,16 @@ public record LinksProperties(
         String githubTokenGuide,
         String iamProfileUrl,
         String reportIssueUrl
-) {
+) implements ValidatedResponse {
+
+    /** Every link is optional; a set one must be absolute, the frontend opens it as is. */
+    @Override
+    public void validate(RequestValidation v) {
+        CatalogRules.link(v, "termsOfUse", termsOfUse);
+        CatalogRules.link(v, "acceptableUsePolicy", acceptableUsePolicy);
+        CatalogRules.link(v, "copyrightGuidelines", copyrightGuidelines);
+        CatalogRules.link(v, "githubTokenGuide", githubTokenGuide);
+        CatalogRules.link(v, "iamProfileUrl", iamProfileUrl);
+        CatalogRules.link(v, "reportIssueUrl", reportIssueUrl);
+    }
 }

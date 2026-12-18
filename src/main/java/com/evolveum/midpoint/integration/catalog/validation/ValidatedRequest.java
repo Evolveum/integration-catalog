@@ -11,8 +11,5 @@ package com.evolveum.midpoint.integration.catalog.validation;
  * the body is read, before any controller code; nested request types are checked through
  * {@link RequestValidation#nested} and {@link RequestValidation#each}.
  */
-public interface ValidatedRequest {
-
-    /** Reports every invalid value to {@code validation}; must not throw for invalid input. */
-    void validate(RequestValidation validation);
+public interface ValidatedRequest extends SelfValidating {
 }

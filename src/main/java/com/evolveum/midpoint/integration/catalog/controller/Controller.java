@@ -110,8 +110,10 @@ public class Controller {
             description = "Fetches all available integration method types")
     @ApiResponse(responseCode = "200", description = "Integration method types retrieved successfully")
     @GetMapping("/integration-method-types")
-    public ResponseEntity<List<IntegrationMethodType>> getIntegrationMethodTypes() {
-        return ResponseEntity.ok(applicationService.getIntegrationMethodTypes());
+    public ResponseEntity<List<IntegrationMethodTypeDto>> getIntegrationMethodTypes() {
+        return ResponseEntity.ok(applicationService.getIntegrationMethodTypes().stream()
+                .map(IntegrationMethodTypeDto::from)
+                .toList());
     }
 
     @Operation(summary = "Get all MidPoint versions",
@@ -129,9 +131,11 @@ public class Controller {
             @ApiResponse(responseCode = "404", description = "Countries of origin not found")
     })
     @GetMapping("/countries-of-origin")
-    public ResponseEntity<List<CountryOfOrigin>> getCountriesOfOrigin() {
+    public ResponseEntity<List<CountryOfOriginDto>> getCountriesOfOrigin() {
         try {
-            return ResponseEntity.ok(applicationService.getCountriesOfOrigin());
+            return ResponseEntity.ok(applicationService.getCountriesOfOrigin().stream()
+                    .map(c -> new CountryOfOriginDto(c.getId(), c.getName(), c.getDisplayName()))
+                    .toList());
         } catch (RuntimeException ex) {
             log.error("getCountriesOfOrigin failed: {}", ex.getMessage(), ex);
             return ResponseEntity.notFound().build();
@@ -230,9 +234,9 @@ public class Controller {
             @ApiResponse(responseCode = "404", description = "Request not found")
     })
     @GetMapping("/requests/{id}")
-    public ResponseEntity<Request> getRequest(@PathVariable Long id) {
+    public ResponseEntity<RequestDto> getRequest(@PathVariable Long id) {
         return applicationService.getRequest(id)
-                .map(ResponseEntity::ok)
+                .map(request -> ResponseEntity.ok(RequestDto.from(request)))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found"));
     }
 
@@ -242,9 +246,9 @@ public class Controller {
             @ApiResponse(responseCode = "404", description = "Request not found")
     })
     @GetMapping("/applications/{appId}/request")
-    public ResponseEntity<Request> getRequestForApplication(@PathVariable UUID appId) {
+    public ResponseEntity<RequestDto> getRequestForApplication(@PathVariable UUID appId) {
         return applicationService.getRequestForApplication(appId)
-                .map(ResponseEntity::ok)
+                .map(request -> ResponseEntity.ok(RequestDto.from(request)))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found for application"));
     }
 
@@ -255,11 +259,11 @@ public class Controller {
             @ApiResponse(responseCode = "400", description = "Invalid request data")
     })
     @PostMapping("/requests")
-    public ResponseEntity<Request> createRequest(@RequestBody RequestFormDto dto,
-                                                 Authentication authentication) {
+    public ResponseEntity<RequestDto> createRequest(@RequestBody RequestFormDto dto,
+                                                    Authentication authentication) {
         try {
             Request created = applicationService.createRequestFromForm(dto, authentication.getName());
-            return ResponseEntity.status(HttpStatus.CREATED).body(created);
+            return ResponseEntity.status(HttpStatus.CREATED).body(RequestDto.from(created));
         } catch (IllegalArgumentException ex) {
             log.warn("createRequest rejected: {}", ex.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
@@ -299,10 +303,10 @@ public class Controller {
             @ApiResponse(responseCode = "400", description = "User already voted or request not found")
     })
     @PostMapping("/requests/{requestId}/vote")
-    public ResponseEntity<Vote> submitVote(@PathVariable Long requestId, Authentication authentication) {
+    public ResponseEntity<VoteDto> submitVote(@PathVariable Long requestId, Authentication authentication) {
         try {
             Vote vote = applicationService.submitVote(requestId, authentication.getName());
-            return ResponseEntity.status(HttpStatus.CREATED).body(vote);
+            return ResponseEntity.status(HttpStatus.CREATED).body(VoteDto.from(vote));
         } catch (IllegalArgumentException ex) {
             log.warn("submitVote rejected: {}", ex.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());

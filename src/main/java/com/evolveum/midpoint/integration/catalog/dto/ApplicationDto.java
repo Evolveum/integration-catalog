@@ -9,6 +9,9 @@ package com.evolveum.midpoint.integration.catalog.dto;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
+import com.evolveum.midpoint.integration.catalog.object.Application;
 
 public record ApplicationDto(
         UUID id,                                                           // application.id
@@ -30,7 +33,7 @@ public record ApplicationDto(
         String requestedIntegrationMethodType,                             // integration_method_type.display_name via request
         List<String> frameworks,                                           // connector_bundle.framework
         List<ObjectClassCapabilityDto> objectClassCapabilities             // object_class_capabilities
-) {
+) implements ValidatedResponse {
     public static Builder builder() {
         return new Builder();
     }
@@ -174,5 +177,20 @@ public record ApplicationDto(
                     objectClassCapabilities
             );
         }
+    }
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.required("id", id);
+        v.required("displayName", displayName);
+        v.oneOf("lifecycleState", lifecycleState, Application.ApplicationLifecycleType.class);
+        v.noNullElements("capabilities", capabilities);
+        v.each("origins", origins);
+        v.each("categories", categories);
+        v.each("tags", tags);
+        v.each("integrationMethods", integrationMethods);
+        v.notNegative("voteCount", voteCount);
+        v.noNullElements("frameworks", frameworks);
+        v.each("objectClassCapabilities", objectClassCapabilities);
     }
 }

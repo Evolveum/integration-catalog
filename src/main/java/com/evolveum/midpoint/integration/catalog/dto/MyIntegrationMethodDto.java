@@ -9,6 +9,10 @@ package com.evolveum.midpoint.integration.catalog.dto;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import com.evolveum.midpoint.integration.catalog.validation.RequestValidation;
+import com.evolveum.midpoint.integration.catalog.validation.ValidatedResponse;
+import com.evolveum.midpoint.integration.catalog.validation.CatalogRules;
+import com.evolveum.midpoint.integration.catalog.object.LifecycleType;
 
 /**
  * One revision of an integration method the caller maintains, as the My integration methods page
@@ -35,4 +39,16 @@ public record MyIntegrationMethodDto(
         Integer supportTicketId,
         String supportTicketUrl,
         MaintainerDto maintainer
-) {}
+) implements ValidatedResponse {
+
+    @Override
+    public void validate(RequestValidation v) {
+        v.required("applicationId", applicationId);
+        v.required("id", id);
+        CatalogRules.revision(v, "revision", revision);
+        v.required("displayName", displayName);
+        v.oneOf("lifecycleState", lifecycleState, LifecycleType.class);
+        v.notNegative("supportTicketId", supportTicketId);
+        v.nested("maintainer", maintainer);
+    }
+}

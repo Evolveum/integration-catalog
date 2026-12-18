@@ -168,6 +168,7 @@ class AuthControllerTest {
     void votingIsForAuthenticatedUsersIncludingReadOnly() throws Exception {
         Vote vote = new Vote();
         vote.setRequestId(1L);
+        vote.setVoter("reader");
         when(applicationService.submitVote(eq(1L), any())).thenReturn(vote);
 
         mockMvc.perform(post("/api/requests/{id}/vote", 1L).with(csrf()))
